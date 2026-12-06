@@ -44,6 +44,16 @@ export function supabaseRetrievalStore(supabase: UserClient): RetrievalStore {
       if (error) throw new Error("neighbour query failed");
       return data.map(({ id, ...rest }) => ({ chunk_id: id, ...rest }));
     },
+    async documentScores({ embedding, projectId, model, documentIds }) {
+      const { data, error } = await supabase.rpc("match_documents", {
+        query_embedding: embedding,
+        p_project_id: projectId,
+        p_embedding_model: model,
+        p_document_ids: documentIds,
+      });
+      if (error) throw new Error("document scoring failed");
+      return data;
+    },
     async details(chunkIds) {
       const { data, error } = await supabase
         .from("document_chunks")

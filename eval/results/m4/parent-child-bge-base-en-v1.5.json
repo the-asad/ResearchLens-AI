@@ -1,0 +1,432 @@
+{
+  "plans": [
+    {
+      "size": 80,
+      "vectors": 3425,
+      "cached": 856,
+      "newCalls": 2569
+    },
+    {
+      "size": 120,
+      "vectors": 2331,
+      "cached": 2292,
+      "newCalls": 39
+    },
+    {
+      "size": 200,
+      "vectors": 1456,
+      "cached": 517,
+      "newCalls": 939
+    },
+    {
+      "size": 300,
+      "vectors": 884,
+      "cached": 697,
+      "newCalls": 187
+    }
+  ],
+  "stats": {
+    "requests": 8926,
+    "l1Hits": 1878,
+    "l2Hits": 1255,
+    "misses": 5790,
+    "providerCalls": 11,
+    "storeErrors": 0
+  },
+  "results": [
+    {
+      "strategy": "parents only (section_v1, = M3 dense)",
+      "all": {
+        "n": 45,
+        "R@1": 0.189,
+        "R@3": 0.433,
+        "R@5": 0.522,
+        "R@10": 0.702,
+        "MRR": 0.361,
+        "nDCG@5": 0.289,
+        "nDCG@10": 0.351,
+        "wrongDoc5": 0.182,
+        "docsInTop5": 1.689,
+        "ctxTokens5": 1425.911
+      },
+      "dev": {
+        "n": 26,
+        "R@1": 0.173,
+        "R@3": 0.404,
+        "R@5": 0.442,
+        "R@10": 0.638,
+        "MRR": 0.351,
+        "nDCG@5": 0.25,
+        "nDCG@10": 0.312,
+        "wrongDoc5": 0.192,
+        "docsInTop5": 1.846,
+        "ctxTokens5": 1462.577
+      },
+      "test": {
+        "n": 19,
+        "R@1": 0.211,
+        "R@3": 0.474,
+        "R@5": 0.632,
+        "R@10": 0.789,
+        "MRR": 0.376,
+        "nDCG@5": 0.343,
+        "nDCG@10": 0.406,
+        "wrongDoc5": 0.168,
+        "docsInTop5": 1.474,
+        "ctxTokens5": 1375.737
+      }
+    },
+    {
+      "strategy": "child→parent (best child), 80t",
+      "childTokens": 80,
+      "vectors": 3425,
+      "all": {
+        "n": 45,
+        "R@1": 0.38,
+        "R@3": 0.613,
+        "R@5": 0.619,
+        "R@10": 0.763,
+        "MRR": 0.553,
+        "nDCG@5": 0.45,
+        "nDCG@10": 0.509,
+        "wrongDoc5": 0.173,
+        "docsInTop5": 1.711,
+        "ctxTokens5": 1752.822
+      },
+      "dev": {
+        "n": 26,
+        "R@1": 0.388,
+        "R@3": 0.484,
+        "R@5": 0.494,
+        "R@10": 0.667,
+        "MRR": 0.552,
+        "nDCG@5": 0.398,
+        "nDCG@10": 0.45,
+        "wrongDoc5": 0.162,
+        "docsInTop5": 1.846,
+        "ctxTokens5": 1728.923
+      },
+      "test": {
+        "n": 19,
+        "R@1": 0.368,
+        "R@3": 0.789,
+        "R@5": 0.789,
+        "R@10": 0.895,
+        "MRR": 0.555,
+        "nDCG@5": 0.519,
+        "nDCG@10": 0.59,
+        "wrongDoc5": 0.189,
+        "docsInTop5": 1.526,
+        "ctxTokens5": 1785.526
+      }
+    },
+    {
+      "strategy": "max(child, parent), 80t",
+      "childTokens": 80,
+      "vectors": 3425,
+      "all": {
+        "n": 45,
+        "R@1": 0.38,
+        "R@3": 0.657,
+        "R@5": 0.685,
+        "R@10": 0.807,
+        "MRR": 0.568,
+        "nDCG@5": 0.47,
+        "nDCG@10": 0.529,
+        "wrongDoc5": 0.156,
+        "docsInTop5": 1.689,
+        "ctxTokens5": 1716.911
+      },
+      "dev": {
+        "n": 26,
+        "R@1": 0.388,
+        "R@3": 0.522,
+        "R@5": 0.571,
+        "R@10": 0.705,
+        "MRR": 0.561,
+        "nDCG@5": 0.422,
+        "nDCG@10": 0.465,
+        "wrongDoc5": 0.146,
+        "docsInTop5": 1.808,
+        "ctxTokens5": 1702.654
+      },
+      "test": {
+        "n": 19,
+        "R@1": 0.368,
+        "R@3": 0.842,
+        "R@5": 0.842,
+        "R@10": 0.947,
+        "MRR": 0.577,
+        "nDCG@5": 0.537,
+        "nDCG@10": 0.616,
+        "wrongDoc5": 0.168,
+        "docsInTop5": 1.526,
+        "ctxTokens5": 1736.421
+      }
+    },
+    {
+      "strategy": "child→parent (best child), 120t",
+      "childTokens": 120,
+      "vectors": 2331,
+      "all": {
+        "n": 45,
+        "R@1": 0.38,
+        "R@3": 0.624,
+        "R@5": 0.669,
+        "R@10": 0.796,
+        "MRR": 0.578,
+        "nDCG@5": 0.467,
+        "nDCG@10": 0.517,
+        "wrongDoc5": 0.182,
+        "docsInTop5": 1.644,
+        "ctxTokens5": 1711.978
+      },
+      "dev": {
+        "n": 26,
+        "R@1": 0.234,
+        "R@3": 0.503,
+        "R@5": 0.542,
+        "R@10": 0.686,
+        "MRR": 0.481,
+        "nDCG@5": 0.358,
+        "nDCG@10": 0.411,
+        "wrongDoc5": 0.2,
+        "docsInTop5": 1.731,
+        "ctxTokens5": 1707.769
+      },
+      "test": {
+        "n": 19,
+        "R@1": 0.579,
+        "R@3": 0.789,
+        "R@5": 0.842,
+        "R@10": 0.947,
+        "MRR": 0.711,
+        "nDCG@5": 0.616,
+        "nDCG@10": 0.663,
+        "wrongDoc5": 0.158,
+        "docsInTop5": 1.526,
+        "ctxTokens5": 1717.737
+      }
+    },
+    {
+      "strategy": "max(child, parent), 120t",
+      "childTokens": 120,
+      "vectors": 2331,
+      "all": {
+        "n": 45,
+        "R@1": 0.38,
+        "R@3": 0.624,
+        "R@5": 0.691,
+        "R@10": 0.819,
+        "MRR": 0.582,
+        "nDCG@5": 0.476,
+        "nDCG@10": 0.525,
+        "wrongDoc5": 0.178,
+        "docsInTop5": 1.667,
+        "ctxTokens5": 1713.222
+      },
+      "dev": {
+        "n": 26,
+        "R@1": 0.234,
+        "R@3": 0.503,
+        "R@5": 0.58,
+        "R@10": 0.724,
+        "MRR": 0.487,
+        "nDCG@5": 0.374,
+        "nDCG@10": 0.419,
+        "wrongDoc5": 0.192,
+        "docsInTop5": 1.731,
+        "ctxTokens5": 1707
+      },
+      "test": {
+        "n": 19,
+        "R@1": 0.579,
+        "R@3": 0.789,
+        "R@5": 0.842,
+        "R@10": 0.947,
+        "MRR": 0.711,
+        "nDCG@5": 0.616,
+        "nDCG@10": 0.67,
+        "wrongDoc5": 0.158,
+        "docsInTop5": 1.579,
+        "ctxTokens5": 1721.737
+      }
+    },
+    {
+      "strategy": "child→parent (best child), 200t",
+      "childTokens": 200,
+      "vectors": 1456,
+      "all": {
+        "n": 45,
+        "R@1": 0.267,
+        "R@3": 0.494,
+        "R@5": 0.624,
+        "R@10": 0.802,
+        "MRR": 0.455,
+        "nDCG@5": 0.366,
+        "nDCG@10": 0.441,
+        "wrongDoc5": 0.182,
+        "docsInTop5": 1.778,
+        "ctxTokens5": 1671.2
+      },
+      "dev": {
+        "n": 26,
+        "R@1": 0.192,
+        "R@3": 0.433,
+        "R@5": 0.503,
+        "R@10": 0.734,
+        "MRR": 0.406,
+        "nDCG@5": 0.284,
+        "nDCG@10": 0.362,
+        "wrongDoc5": 0.2,
+        "docsInTop5": 1.962,
+        "ctxTokens5": 1634.962
+      },
+      "test": {
+        "n": 19,
+        "R@1": 0.368,
+        "R@3": 0.579,
+        "R@5": 0.789,
+        "R@10": 0.895,
+        "MRR": 0.523,
+        "nDCG@5": 0.477,
+        "nDCG@10": 0.549,
+        "wrongDoc5": 0.158,
+        "docsInTop5": 1.526,
+        "ctxTokens5": 1720.789
+      }
+    },
+    {
+      "strategy": "max(child, parent), 200t",
+      "childTokens": 200,
+      "vectors": 1456,
+      "all": {
+        "n": 45,
+        "R@1": 0.267,
+        "R@3": 0.489,
+        "R@5": 0.639,
+        "R@10": 0.824,
+        "MRR": 0.453,
+        "nDCG@5": 0.374,
+        "nDCG@10": 0.447,
+        "wrongDoc5": 0.173,
+        "docsInTop5": 1.778,
+        "ctxTokens5": 1690.422
+      },
+      "dev": {
+        "n": 26,
+        "R@1": 0.192,
+        "R@3": 0.423,
+        "R@5": 0.529,
+        "R@10": 0.772,
+        "MRR": 0.402,
+        "nDCG@5": 0.299,
+        "nDCG@10": 0.374,
+        "wrongDoc5": 0.185,
+        "docsInTop5": 1.962,
+        "ctxTokens5": 1660.154
+      },
+      "test": {
+        "n": 19,
+        "R@1": 0.368,
+        "R@3": 0.579,
+        "R@5": 0.789,
+        "R@10": 0.895,
+        "MRR": 0.523,
+        "nDCG@5": 0.477,
+        "nDCG@10": 0.548,
+        "wrongDoc5": 0.158,
+        "docsInTop5": 1.526,
+        "ctxTokens5": 1731.842
+      }
+    },
+    {
+      "strategy": "child→parent (best child), 300t",
+      "childTokens": 300,
+      "vectors": 884,
+      "all": {
+        "n": 45,
+        "R@1": 0.189,
+        "R@3": 0.444,
+        "R@5": 0.533,
+        "R@10": 0.696,
+        "MRR": 0.367,
+        "nDCG@5": 0.293,
+        "nDCG@10": 0.354,
+        "wrongDoc5": 0.182,
+        "docsInTop5": 1.711,
+        "ctxTokens5": 1585.556
+      },
+      "dev": {
+        "n": 26,
+        "R@1": 0.173,
+        "R@3": 0.423,
+        "R@5": 0.462,
+        "R@10": 0.628,
+        "MRR": 0.359,
+        "nDCG@5": 0.262,
+        "nDCG@10": 0.316,
+        "wrongDoc5": 0.208,
+        "docsInTop5": 1.885,
+        "ctxTokens5": 1564.962
+      },
+      "test": {
+        "n": 19,
+        "R@1": 0.211,
+        "R@3": 0.474,
+        "R@5": 0.632,
+        "R@10": 0.789,
+        "MRR": 0.377,
+        "nDCG@5": 0.336,
+        "nDCG@10": 0.405,
+        "wrongDoc5": 0.147,
+        "docsInTop5": 1.474,
+        "ctxTokens5": 1613.737
+      }
+    },
+    {
+      "strategy": "max(child, parent), 300t",
+      "childTokens": 300,
+      "vectors": 884,
+      "all": {
+        "n": 45,
+        "R@1": 0.189,
+        "R@3": 0.444,
+        "R@5": 0.533,
+        "R@10": 0.73,
+        "MRR": 0.365,
+        "nDCG@5": 0.296,
+        "nDCG@10": 0.362,
+        "wrongDoc5": 0.173,
+        "docsInTop5": 1.711,
+        "ctxTokens5": 1599.378
+      },
+      "dev": {
+        "n": 26,
+        "R@1": 0.173,
+        "R@3": 0.423,
+        "R@5": 0.462,
+        "R@10": 0.686,
+        "MRR": 0.357,
+        "nDCG@5": 0.266,
+        "nDCG@10": 0.33,
+        "wrongDoc5": 0.192,
+        "docsInTop5": 1.885,
+        "ctxTokens5": 1590.538
+      },
+      "test": {
+        "n": 19,
+        "R@1": 0.211,
+        "R@3": 0.474,
+        "R@5": 0.632,
+        "R@10": 0.789,
+        "MRR": 0.376,
+        "nDCG@5": 0.336,
+        "nDCG@10": 0.405,
+        "wrongDoc5": 0.147,
+        "docsInTop5": 1.474,
+        "ctxTokens5": 1611.474
+      }
+    }
+  ]
+}

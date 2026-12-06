@@ -1,0 +1,419 @@
+{
+  "n": {
+    "answerable": 45,
+    "unanswerable": 5
+  },
+  "auroc": {
+    "top1": 0.96,
+    "margin": 0.747,
+    "doc1": 0.653,
+    "agree": 0.644
+  },
+  "top1": {
+    "minAnswerable": 0.712,
+    "maxUnanswerable": 0.8
+  },
+  "falseAbstentionsAtZeroFalseAnswers": 4,
+  "rows": [
+    {
+      "id": "F01",
+      "answerable": true,
+      "top1": 0.815,
+      "margin": 0.001,
+      "doc1": 0.739,
+      "agree": 1
+    },
+    {
+      "id": "F02",
+      "answerable": true,
+      "top1": 0.846,
+      "margin": 0.048,
+      "doc1": 0.748,
+      "agree": 1
+    },
+    {
+      "id": "F03",
+      "answerable": true,
+      "top1": 0.808,
+      "margin": 0.013,
+      "doc1": 0.749,
+      "agree": 0
+    },
+    {
+      "id": "F04",
+      "answerable": true,
+      "top1": 0.821,
+      "margin": 0.019,
+      "doc1": 0.784,
+      "agree": 1
+    },
+    {
+      "id": "F05",
+      "answerable": true,
+      "top1": 0.8,
+      "margin": 0.01,
+      "doc1": 0.781,
+      "agree": 1
+    },
+    {
+      "id": "F06",
+      "answerable": true,
+      "top1": 0.818,
+      "margin": 0.015,
+      "doc1": 0.742,
+      "agree": 1
+    },
+    {
+      "id": "F07",
+      "answerable": true,
+      "top1": 0.861,
+      "margin": 0.017,
+      "doc1": 0.784,
+      "agree": 1
+    },
+    {
+      "id": "F08",
+      "answerable": true,
+      "top1": 0.831,
+      "margin": 0.02,
+      "doc1": 0.765,
+      "agree": 1
+    },
+    {
+      "id": "P01",
+      "answerable": true,
+      "top1": 0.828,
+      "margin": 0.014,
+      "doc1": 0.826,
+      "agree": 1
+    },
+    {
+      "id": "P02",
+      "answerable": true,
+      "top1": 0.812,
+      "margin": 0.005,
+      "doc1": 0.775,
+      "agree": 1
+    },
+    {
+      "id": "P03",
+      "answerable": true,
+      "top1": 0.786,
+      "margin": 0.007,
+      "doc1": 0.761,
+      "agree": 1
+    },
+    {
+      "id": "P04",
+      "answerable": true,
+      "top1": 0.792,
+      "margin": 0.009,
+      "doc1": 0.768,
+      "agree": 1
+    },
+    {
+      "id": "P05",
+      "answerable": true,
+      "top1": 0.847,
+      "margin": 0.019,
+      "doc1": 0.798,
+      "agree": 1
+    },
+    {
+      "id": "I01",
+      "answerable": true,
+      "top1": 0.712,
+      "margin": 0.007,
+      "doc1": 0.616,
+      "agree": 1
+    },
+    {
+      "id": "I02",
+      "answerable": true,
+      "top1": 0.844,
+      "margin": 0.016,
+      "doc1": 0.85,
+      "agree": 1
+    },
+    {
+      "id": "I03",
+      "answerable": true,
+      "top1": 0.817,
+      "margin": 0.015,
+      "doc1": 0.712,
+      "agree": 1
+    },
+    {
+      "id": "I04",
+      "answerable": true,
+      "top1": 0.829,
+      "margin": 0.037,
+      "doc1": 0.754,
+      "agree": 1
+    },
+    {
+      "id": "I05",
+      "answerable": true,
+      "top1": 0.854,
+      "margin": 0.077,
+      "doc1": 0.751,
+      "agree": 1
+    },
+    {
+      "id": "N01",
+      "answerable": true,
+      "top1": 0.846,
+      "margin": 0.018,
+      "doc1": 0.806,
+      "agree": 1
+    },
+    {
+      "id": "N02",
+      "answerable": true,
+      "top1": 0.841,
+      "margin": 0.039,
+      "doc1": 0.833,
+      "agree": 1
+    },
+    {
+      "id": "N03",
+      "answerable": true,
+      "top1": 0.834,
+      "margin": 0.021,
+      "doc1": 0.795,
+      "agree": 1
+    },
+    {
+      "id": "N04",
+      "answerable": true,
+      "top1": 0.854,
+      "margin": 0.019,
+      "doc1": 0.802,
+      "agree": 1
+    },
+    {
+      "id": "N05",
+      "answerable": true,
+      "top1": 0.851,
+      "margin": 0.022,
+      "doc1": 0.851,
+      "agree": 1
+    },
+    {
+      "id": "N06",
+      "answerable": true,
+      "top1": 0.844,
+      "margin": 0.027,
+      "doc1": 0.773,
+      "agree": 1
+    },
+    {
+      "id": "M01",
+      "answerable": true,
+      "top1": 0.808,
+      "margin": 0.017,
+      "doc1": 0.68,
+      "agree": 1
+    },
+    {
+      "id": "M02",
+      "answerable": true,
+      "top1": 0.829,
+      "margin": 0.009,
+      "doc1": 0.829,
+      "agree": 1
+    },
+    {
+      "id": "M03",
+      "answerable": true,
+      "top1": 0.852,
+      "margin": 0.014,
+      "doc1": 0.858,
+      "agree": 1
+    },
+    {
+      "id": "M04",
+      "answerable": true,
+      "top1": 0.854,
+      "margin": 0.01,
+      "doc1": 0.767,
+      "agree": 1
+    },
+    {
+      "id": "M05",
+      "answerable": true,
+      "top1": 0.807,
+      "margin": 0.001,
+      "doc1": 0.83,
+      "agree": 1
+    },
+    {
+      "id": "W01",
+      "answerable": true,
+      "top1": 0.827,
+      "margin": 0.019,
+      "doc1": 0.767,
+      "agree": 1
+    },
+    {
+      "id": "W02",
+      "answerable": true,
+      "top1": 0.821,
+      "margin": 0.006,
+      "doc1": 0.829,
+      "agree": 1
+    },
+    {
+      "id": "W03",
+      "answerable": true,
+      "top1": 0.818,
+      "margin": 0.01,
+      "doc1": 0.827,
+      "agree": 0
+    },
+    {
+      "id": "W04",
+      "answerable": true,
+      "top1": 0.804,
+      "margin": 0.022,
+      "doc1": 0.796,
+      "agree": 1
+    },
+    {
+      "id": "C01",
+      "answerable": true,
+      "top1": 0.823,
+      "margin": 0.021,
+      "doc1": 0.809,
+      "agree": 1
+    },
+    {
+      "id": "C02",
+      "answerable": true,
+      "top1": 0.819,
+      "margin": 0.021,
+      "doc1": 0.82,
+      "agree": 1
+    },
+    {
+      "id": "C03",
+      "answerable": true,
+      "top1": 0.82,
+      "margin": 0.026,
+      "doc1": 0.83,
+      "agree": 1
+    },
+    {
+      "id": "C04",
+      "answerable": true,
+      "top1": 0.817,
+      "margin": 0.02,
+      "doc1": 0.773,
+      "agree": 0
+    },
+    {
+      "id": "X01",
+      "answerable": true,
+      "top1": 0.803,
+      "margin": 0.004,
+      "doc1": 0.828,
+      "agree": 1
+    },
+    {
+      "id": "X02",
+      "answerable": true,
+      "top1": 0.828,
+      "margin": 0.021,
+      "doc1": 0.806,
+      "agree": 1
+    },
+    {
+      "id": "X03",
+      "answerable": true,
+      "top1": 0.817,
+      "margin": 0.01,
+      "doc1": 0.768,
+      "agree": 0
+    },
+    {
+      "id": "D01",
+      "answerable": true,
+      "top1": 0.765,
+      "margin": 0.001,
+      "doc1": 0.766,
+      "agree": 1
+    },
+    {
+      "id": "D02",
+      "answerable": true,
+      "top1": 0.812,
+      "margin": 0.01,
+      "doc1": 0.817,
+      "agree": 1
+    },
+    {
+      "id": "D03",
+      "answerable": true,
+      "top1": 0.803,
+      "margin": 0.008,
+      "doc1": 0.766,
+      "agree": 1
+    },
+    {
+      "id": "U01",
+      "answerable": false,
+      "top1": 0.784,
+      "margin": 0.004,
+      "doc1": 0.791,
+      "agree": 1
+    },
+    {
+      "id": "U02",
+      "answerable": false,
+      "top1": 0.719,
+      "margin": 0.023,
+      "doc1": 0.637,
+      "agree": 0
+    },
+    {
+      "id": "U03",
+      "answerable": false,
+      "top1": 0.762,
+      "margin": 0,
+      "doc1": 0.755,
+      "agree": 0
+    },
+    {
+      "id": "U04",
+      "answerable": false,
+      "top1": 0.758,
+      "margin": 0.006,
+      "doc1": 0.769,
+      "agree": 1
+    },
+    {
+      "id": "U05",
+      "answerable": false,
+      "top1": 0.8,
+      "margin": 0.008,
+      "doc1": 0.795,
+      "agree": 1
+    },
+    {
+      "id": "A01",
+      "answerable": true,
+      "top1": 0.826,
+      "margin": 0.016,
+      "doc1": 0.819,
+      "agree": 1
+    },
+    {
+      "id": "A02",
+      "answerable": true,
+      "top1": 0.826,
+      "margin": 0.039,
+      "doc1": 0.723,
+      "agree": 0
+    }
+  ]
+}

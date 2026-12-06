@@ -1,14 +1,12 @@
 import "server-only";
-import { createHash } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/database.types";
 import { toPgVector } from "./embeddings";
 import { buildEvidenceUnits } from "./multimodal";
 import type { DocIntelResult } from "./docintel";
-import { getEmbedder } from "./server";
+import { embedderFor } from "./server";
+import { contentHash } from "./embedding-cache";
 import { CHUNKING } from "./config";
-
-const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
 /** Queue phase-2 document intelligence for a document (idempotent per document). Service role. */
 export async function enqueueDocIntel(ownerId: string, documentId: string) {
@@ -69,29 +67,16 @@ export async function runIndexJobOnce(workerId: string): Promise<"idle" | "done"
     const { units, warnings } = buildEvidenceUnits(result, title, { kind: doc.kind, prose: keepPhase1 ? "ocr_only" : "all" });
     if (!units.length && !keepPhase1) throw new Error("no indexable content");
 
-    // Reuse vectors for identical embedding inputs (same model) — no re-embedding on re-index.
-    const embedder = getEmbedder();
-    const { data: existing } = await admin
-      .from("document_chunks")
-      .select("embedding, embedding_model, metadata")
-      .eq("document_id", documentId)
-      .eq("owner_id", ownerId);
-    const reuse = new Map<string, string>();
-    for (const e of existing ?? []) {
-      const h = (e.metadata as { embed_hash?: string } | null)?.embed_hash;
-      if (h && e.embedding && e.embedding_model === embedder.model) reuse.set(h, e.embedding);
-    }
-    const hashes = units.map((u) => sha(`${embedder.model}\u0000${u.embedText}`));
-    const missing = units.map((u, i) => ({ u, i })).filter(({ i }) => !reuse.has(hashes[i]));
-    const vectors = missing.length ? await embedder.embedDocuments(missing.map(({ u }) => u.embedText)) : [];
-    missing.forEach(({ i }, k) => reuse.set(hashes[i], toPgVector(vectors[k])));
-
+    // Owner-scoped content-addressed cache: unchanged inputs are never re-embedded (ADR 0010).
+    const embedder = embedderFor(ownerId);
+    const vectors = units.length ? await embedder.embedDocuments(units.map((u) => u.embedText)) : [];
+    const hashes = units.map((u) => contentHash(u.embedText));
     const kept = keepPhase1 ? phase1! : [];
     const keptRows = kept.map((c, i) => ({ ...c, chunk_index: i, content_type: "text", derivation: "pdf_text", embedding_modality: "text" }));
     const rows = [...keptRows, ...units.map((u, i) => ({
       chunk_index: kept.length + i, page_start: u.pageStart, page_end: u.pageEnd, section_title: u.sectionTitle,
       section_kind: u.sectionKind, content_type: u.contentType, content: u.content, token_count: u.tokenEstimate,
-      embedding: reuse.get(hashes[i])!, embedding_model: embedder.model, metadata: { ...u.metadata, embed_hash: hashes[i] },
+      embedding: toPgVector(vectors[i]), embedding_model: embedder.model, metadata: { ...u.metadata, content_hash: hashes[i] },
       bbox: u.bbox, structured: u.structured, derivation: u.derivation, source_asset_path: u.sourceAssetPath,
       confidence: u.confidence, embedding_modality: "text",
     }))];
@@ -106,14 +91,16 @@ export async function runIndexJobOnce(workerId: string): Promise<"idle" | "done"
         processing_metadata: {
           ingestion: "complete", parser: keepPhase1 ? "pdfjs prose + docling(tables, figures, ocr)" : "docling(layout+tables+figures+ocr)", phase: 2, processed_at: new Date().toISOString(),
           chunker: CHUNKING.VERSION, embedding_model: embedder.model, embedding_dimensions: embedder.dimensions,
-          chunk_count: rows.length, unit_counts: { ...counts, text: (counts.text ?? 0) + kept.length }, embeddings_reused: units.length - missing.length + kept.length,
+          chunk_count: rows.length, unit_counts: { ...counts, text: (counts.text ?? 0) + kept.length },
+          // Separate key: phase 1 records its own `embedding_cache`; the JSON merge must not overwrite it.
+          index_embedding_cache: { requested: embedder.stats.requests, l1_hits: embedder.stats.l1Hits, l2_hits: embedder.stats.l2Hits, provider_embedded: embedder.stats.misses },
           ocr_pages: (result.pages ?? []).filter((p) => p.ocr).map((p) => p.page), warnings,
         },
       } as unknown as Json,
     });
     if (writeError) throw new Error("chunk write failed");
     await admin.from("ingestion_jobs").update({ status: "done", error: null }).eq("id", job.id).eq("owner_id", ownerId);
-    console.info(JSON.stringify({ event: "index.done", documentId, units: rows.length, reused: units.length - missing.length, ...counts }));
+    console.info(JSON.stringify({ event: "index.done", documentId, units: rows.length, embedded: embedder.stats.misses, cacheHits: embedder.stats.l1Hits + embedder.stats.l2Hits, ...counts }));
     return "done";
   } catch (err) {
     const message = (err as Error).message.slice(0, 200);

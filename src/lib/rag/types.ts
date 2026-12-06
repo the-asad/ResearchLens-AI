@@ -22,6 +22,8 @@ export type RetrievalStore = {
   dense(args: { embedding: string; projectId: string; model: string; documentIds: string[] | null; k: number }): Promise<(ChunkHit & { similarity: number })[]>;
   lexical(args: { query: string; projectId: string; documentIds: string[] | null; k: number }): Promise<(ChunkHit & { rank: number })[]>;
   neighbors(documentId: string, chunkIndexes: number[]): Promise<(ChunkHit & { token_count: number | null })[]>;
+  /** Document-level similarity (RLS-scoped). Optional: without it ranking is plain dense. */
+  documentScores?(args: { embedding: string; projectId: string; model: string; documentIds: string[] | null }): Promise<{ document_id: string; similarity: number }[]>;
   /** Multimodal provenance for the final evidence (RLS-scoped). Optional for older stores. */
   details?(chunkIds: string[]): Promise<EvidenceDetails[]>;
 };

@@ -1,0 +1,195 @@
+{
+  "plan": {
+    "model": "gemini-embedding-2@768",
+    "docRepresentations": {
+      "needed": 39,
+      "cached": 39,
+      "newCalls": 0
+    },
+    "chunks": {
+      "needed": 782,
+      "cached": 782,
+      "newCalls": 0
+    },
+    "queries": {
+      "needed": 38,
+      "cached": 38,
+      "newCalls": 0
+    }
+  },
+  "stats": {
+    "requests": 859,
+    "l1Hits": 0,
+    "l2Hits": 859,
+    "misses": 0,
+    "providerCalls": 0,
+    "storeErrors": 0
+  },
+  "results": [
+    {
+      "method": "rep:title",
+      "all": {
+        "n": 38,
+        "docR@1": 0.868,
+        "docR@3": 0.974,
+        "docMRR": 0.924
+      },
+      "dev": {
+        "n": 19,
+        "docR@1": 0.947,
+        "docR@3": 1,
+        "docMRR": 0.974
+      },
+      "test": {
+        "n": 19,
+        "docR@1": 0.789,
+        "docR@3": 0.947,
+        "docMRR": 0.875
+      },
+      "misses": [
+        "I01→transformer(8)",
+        "I03→performer(2)",
+        "W01→roberta(2)",
+        "W03→transformer_xl(2)",
+        "A02→distilbert(2)"
+      ]
+    },
+    {
+      "method": "rep:title_abstract",
+      "all": {
+        "n": 38,
+        "docR@1": 0.974,
+        "docR@3": 1,
+        "docMRR": 0.987
+      },
+      "dev": {
+        "n": 19,
+        "docR@1": 1,
+        "docR@3": 1,
+        "docMRR": 1
+      },
+      "test": {
+        "n": 19,
+        "docR@1": 0.947,
+        "docR@3": 1,
+        "docMRR": 0.974
+      },
+      "misses": [
+        "W03→transformer_xl(2)"
+      ]
+    },
+    {
+      "method": "rep:title_abstract_headings",
+      "all": {
+        "n": 38,
+        "docR@1": 0.974,
+        "docR@3": 1,
+        "docMRR": 0.987
+      },
+      "dev": {
+        "n": 19,
+        "docR@1": 1,
+        "docR@3": 1,
+        "docMRR": 1
+      },
+      "test": {
+        "n": 19,
+        "docR@1": 0.947,
+        "docR@3": 1,
+        "docMRR": 0.974
+      },
+      "misses": [
+        "W03→transformer_xl(2)"
+      ]
+    },
+    {
+      "method": "chunks:max",
+      "all": {
+        "n": 38,
+        "docR@1": 0.947,
+        "docR@3": 1,
+        "docMRR": 0.974
+      },
+      "dev": {
+        "n": 19,
+        "docR@1": 0.947,
+        "docR@3": 1,
+        "docMRR": 0.974
+      },
+      "test": {
+        "n": 19,
+        "docR@1": 0.947,
+        "docR@3": 1,
+        "docMRR": 0.974
+      },
+      "misses": [
+        "F03→roberta(2)",
+        "A02→t5(2)"
+      ]
+    },
+    {
+      "method": "chunks:top3mean",
+      "all": {
+        "n": 38,
+        "docR@1": 0.947,
+        "docR@3": 1,
+        "docMRR": 0.974
+      },
+      "dev": {
+        "n": 19,
+        "docR@1": 1,
+        "docR@3": 1,
+        "docMRR": 1
+      },
+      "test": {
+        "n": 19,
+        "docR@1": 0.895,
+        "docR@3": 1,
+        "docMRR": 0.947
+      },
+      "misses": [
+        "A01→longformer(2)",
+        "A02→t5(2)"
+      ]
+    },
+    {
+      "method": "rrf(rep:title_abstract, chunks:max)",
+      "all": {
+        "n": 38,
+        "docR@1": 0.974,
+        "docR@3": 1,
+        "docMRR": 0.987
+      },
+      "dev": {
+        "n": 19,
+        "docR@1": 1,
+        "docR@3": 1,
+        "docMRR": 1
+      },
+      "test": {
+        "n": 19,
+        "docR@1": 0.947,
+        "docR@3": 1,
+        "docMRR": 0.974
+      },
+      "misses": [
+        "W03→transformer_xl(2)"
+      ]
+    }
+  ],
+  "abstracts": {
+    "transformer": 2000,
+    "bert": 1068,
+    "transformer_xl": 1194,
+    "xlnet": 1015,
+    "roberta": 861,
+    "albert": 970,
+    "distilbert": 1166,
+    "t5": 1130,
+    "reformer": 772,
+    "electra": 1559,
+    "longformer": 1169,
+    "linformer": 784,
+    "performer": 1348
+  }
+}

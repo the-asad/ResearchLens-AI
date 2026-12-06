@@ -50,6 +50,7 @@ describe("secret handling", () => {
       "src/lib/rag/ai.ts",
       "src/lib/rag/store-supabase.ts",
       "src/lib/rag/indexer.ts",
+      "src/lib/rag/embedding-store.ts",
     ];
     for (const f of mustBeServerOnly) expect(read(path.join(root, f)), f).toMatch(/import "server-only";/);
   });
@@ -76,7 +77,7 @@ describe("secret handling", () => {
 
   it("the service-role client is used only by the two reviewed server modules", () => {
     const users = srcFiles.filter((f) => read(f).includes("createAdminClient(") && !f.endsWith("supabase/admin.ts"));
-    expect(users.map((f) => path.relative(root, f)).sort()).toEqual(["src/lib/documents.ts", "src/lib/rag/indexer.ts", "src/lib/rag/server.ts"]);
+    expect(users.map((f) => path.relative(root, f)).sort()).toEqual(["src/lib/documents.ts", "src/lib/rag/embedding-store.ts", "src/lib/rag/indexer.ts", "src/lib/rag/server.ts"]);
   });
 
   it("every service-role table write in the RAG server is owner-filtered, and ownership is verified first", () => {
@@ -99,6 +100,18 @@ describe("secret handling", () => {
     expect(ownerFilters).toBeGreaterThanOrEqual(fromCalls - 1);
     expect(src).toMatch(/startsWith\(`\$\{ownerId\}\/\$\{doc\.project_id\}\/\$\{documentId\}\/derived\/`\)/);
     for (const m of src.matchAll(/admin\.rpc\("(replace_document_chunks|claim_document_for_processing)", \{[^}]*\}/g)) expect(m[0]).toContain("p_owner_id: ownerId");
+  });
+
+  it("the embedding cache store filters every read/write/delete by the owner scope and never stores text", () => {
+    const src = read(path.join(root, "src/lib/rag/embedding-store.ts"));
+    const tableOps = src.match(/\.from\("(embedding_cache|document_chunks)"\)/g)?.length ?? 0;
+    const ownerFilters = (src.match(/\.eq\("owner_id", (scope|ownerId)\)/g)?.length ?? 0) + (src.match(/owner_id: scope/g)?.length ?? 0);
+    expect(ownerFilters).toBeGreaterThanOrEqual(tableOps);
+    expect(src).not.toMatch(/content:\s|\btext:\s/); // rows carry hashes + vectors only
+    const sql = readdirSync(path.join(root, "supabase/migrations")).map((f) => read(path.join(root, "supabase/migrations", f))).join("\n");
+    const table = sql.slice(sql.indexOf("create table public.embedding_cache"));
+    expect(table).toMatch(/revoke all on public\.embedding_cache from anon, authenticated/);
+    expect(table.slice(0, table.indexOf(");"))).not.toMatch(/\b(content|text_value|input)\s+text\b/);
   });
 
   it("never uses getSession() for server-side identity", () => {

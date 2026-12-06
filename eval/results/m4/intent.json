@@ -1,0 +1,90 @@
+{
+  "multiPaper": {
+    "tp": 7,
+    "fp": 0,
+    "fn": 0,
+    "tn": 38,
+    "precision": 1,
+    "recall": 1
+  },
+  "errors": [],
+  "kindsByDatasetType": {
+    "factual": {
+      "semantic": 4,
+      "identifier": 4
+    },
+    "paraphrase": {
+      "semantic": 5
+    },
+    "identifier": {
+      "identifier": 4,
+      "semantic": 1
+    },
+    "numeric": {
+      "identifier": 5,
+      "semantic": 1
+    },
+    "methodology": {
+      "identifier": 1,
+      "semantic": 3,
+      "numeric": 1
+    },
+    "which-paper": {
+      "semantic": 4
+    },
+    "compare": {
+      "comparison": 4
+    },
+    "conflict": {
+      "comparison": 1
+    },
+    "multi-evidence": {
+      "semantic": 1,
+      "numeric": 1
+    },
+    "confusable": {
+      "semantic": 2,
+      "identifier": 1
+    },
+    "adversarial": {
+      "identifier": 2
+    }
+  },
+  "probes": [
+    {
+      "q": "Compare BERT and RoBERTa pretraining",
+      "kind": "comparison",
+      "multiPaper": true,
+      "table": false,
+      "figure": false
+    },
+    {
+      "q": "What value does Table 3 report?",
+      "kind": "numeric",
+      "multiPaper": false,
+      "table": true,
+      "figure": false
+    },
+    {
+      "q": "What does Figure 2 show?",
+      "kind": "numeric",
+      "multiPaper": false,
+      "table": false,
+      "figure": true
+    },
+    {
+      "q": "What is warmup_steps?",
+      "kind": "identifier",
+      "multiPaper": false,
+      "table": false,
+      "figure": false
+    },
+    {
+      "q": "Which papers report results on GLUE?",
+      "kind": "semantic",
+      "multiPaper": true,
+      "table": false,
+      "figure": false
+    }
+  ]
+}

@@ -29,11 +29,20 @@ export const EMBEDDING = {
   /** Items per minute per process (Gemini free tier: 100 embed requests/min/model, each batch item counts). */
   PER_MINUTE: num("EMBEDDING_PER_MINUTE", 90),
   MAX_INPUT_CHARS: 24_000, // ~6k tokens, well under the model's 8,192-token input limit
+  /**
+   * Cache compatibility version. Bump whenever the text given to the embedder changes for the same
+   * evidence (e.g. the "Paper: … / Section: …" header template), so cached vectors are not reused.
+   */
+  CONFIG_VERSION: "header-v1",
 } as const;
 
 export const RETRIEVAL = {
   /** Candidates fetched from each retriever before fusion. */
-  DENSE_K: num("RETRIEVAL_DENSE_K", 20),
+  DENSE_K: num("RETRIEVAL_DENSE_K", 50),
+  /** Document prior weight on min-max-normalised scores (selected on the dev split, ADR 0011). */
+  DOC_PRIOR_BETA: num("RETRIEVAL_DOC_PRIOR_BETA", 2),
+  /** Max chunks per paper in the top-10 for cross-paper questions (ADR 0012). */
+  MULTI_PAPER_DOC_CAP: num("RETRIEVAL_MULTI_PAPER_DOC_CAP", 2),
   LEXICAL_K: num("RETRIEVAL_LEXICAL_K", 20),
   /** Reciprocal Rank Fusion constant (Cormack et al., 2009 use 60). */
   RRF_K: num("RETRIEVAL_RRF_K", 60),

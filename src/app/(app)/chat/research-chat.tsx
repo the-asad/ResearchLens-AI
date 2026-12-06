@@ -276,6 +276,7 @@ function DebugPanel({ debug }: { debug: Debug }) {
         {debug.queryAnalysis && (
           <p>
             query type={debug.queryAnalysis.kind}
+            {debug.ranking ? ` · ranking=${debug.ranking} (documents scored ${debug.documentsScored ?? 0})` : ""}
             {debug.queryAnalysis.multiPaper ? ` · cross-paper (evidence from ${debug.queryAnalysis.evidenceDocuments ?? "?"} paper(s))` : ""}
           </p>
         )}

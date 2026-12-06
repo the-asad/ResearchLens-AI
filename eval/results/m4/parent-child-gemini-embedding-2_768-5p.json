@@ -1,0 +1,194 @@
+{
+  "plans": [
+    {
+      "size": 120,
+      "vectors": 669,
+      "cached": 81,
+      "newCalls": 588
+    }
+  ],
+  "stats": {
+    "requests": 925,
+    "l1Hits": 81,
+    "l2Hits": 256,
+    "misses": 588,
+    "providerCalls": 1,
+    "storeErrors": 0
+  },
+  "results": [
+    {
+      "strategy": "parents only (section_v1, = M3 dense)",
+      "all": {
+        "n": 23,
+        "R@1": 0.565,
+        "R@3": 0.891,
+        "R@5": 0.978,
+        "R@10": 0.978,
+        "MRR": 0.754,
+        "nDCG@5": 0.706,
+        "nDCG@10": 0.717,
+        "wrongDoc5": 0.078,
+        "docsInTop5": 1.391,
+        "ctxTokens5": 1753.304
+      },
+      "dev": {
+        "n": 12,
+        "R@1": 0.5,
+        "R@3": 0.958,
+        "R@5": 0.958,
+        "R@10": 0.958,
+        "MRR": 0.75,
+        "nDCG@5": 0.64,
+        "nDCG@10": 0.663,
+        "wrongDoc5": 0.083,
+        "docsInTop5": 1.417,
+        "ctxTokens5": 1858.917
+      },
+      "test": {
+        "n": 11,
+        "R@1": 0.636,
+        "R@3": 0.818,
+        "R@5": 1,
+        "R@10": 1,
+        "MRR": 0.758,
+        "nDCG@5": 0.777,
+        "nDCG@10": 0.777,
+        "wrongDoc5": 0.073,
+        "docsInTop5": 1.364,
+        "ctxTokens5": 1638.091
+      }
+    },
+    {
+      "strategy": "child→parent (best child), 120t",
+      "childTokens": 120,
+      "vectors": 669,
+      "all": {
+        "n": 23,
+        "R@1": 0.783,
+        "R@3": 0.826,
+        "R@5": 0.826,
+        "R@10": 0.935,
+        "MRR": 0.864,
+        "nDCG@5": 0.763,
+        "nDCG@10": 0.796,
+        "wrongDoc5": 0.096,
+        "docsInTop5": 1.435,
+        "ctxTokens5": 1775.304
+      },
+      "dev": {
+        "n": 12,
+        "R@1": 0.667,
+        "R@3": 0.75,
+        "R@5": 0.75,
+        "R@10": 0.875,
+        "MRR": 0.811,
+        "nDCG@5": 0.67,
+        "nDCG@10": 0.707,
+        "wrongDoc5": 0.117,
+        "docsInTop5": 1.5,
+        "ctxTokens5": 1847.333
+      },
+      "test": {
+        "n": 11,
+        "R@1": 0.909,
+        "R@3": 0.909,
+        "R@5": 0.909,
+        "R@10": 1,
+        "MRR": 0.922,
+        "nDCG@5": 0.863,
+        "nDCG@10": 0.893,
+        "wrongDoc5": 0.073,
+        "docsInTop5": 1.364,
+        "ctxTokens5": 1696.727
+      }
+    },
+    {
+      "strategy": "max(child, parent), 120t",
+      "childTokens": 120,
+      "vectors": 669,
+      "all": {
+        "n": 23,
+        "R@1": 0.739,
+        "R@3": 0.891,
+        "R@5": 0.978,
+        "R@10": 0.978,
+        "MRR": 0.86,
+        "nDCG@5": 0.801,
+        "nDCG@10": 0.799,
+        "wrongDoc5": 0.087,
+        "docsInTop5": 1.435,
+        "ctxTokens5": 1799.565
+      },
+      "dev": {
+        "n": 12,
+        "R@1": 0.583,
+        "R@3": 0.875,
+        "R@5": 0.958,
+        "R@10": 0.958,
+        "MRR": 0.799,
+        "nDCG@5": 0.707,
+        "nDCG@10": 0.703,
+        "wrongDoc5": 0.1,
+        "docsInTop5": 1.5,
+        "ctxTokens5": 1909.417
+      },
+      "test": {
+        "n": 11,
+        "R@1": 0.909,
+        "R@3": 0.909,
+        "R@5": 1,
+        "R@10": 1,
+        "MRR": 0.927,
+        "nDCG@5": 0.904,
+        "nDCG@10": 0.904,
+        "wrongDoc5": 0.073,
+        "docsInTop5": 1.364,
+        "ctxTokens5": 1679.727
+      }
+    },
+    {
+      "strategy": "child→parent + doc prior (w=2), 120t",
+      "childTokens": 120,
+      "vectors": 669,
+      "all": {
+        "n": 23,
+        "R@1": 0.783,
+        "R@3": 0.826,
+        "R@5": 0.826,
+        "R@10": 0.935,
+        "MRR": 0.865,
+        "nDCG@5": 0.763,
+        "nDCG@10": 0.797,
+        "wrongDoc5": 0.043,
+        "docsInTop5": 1.174,
+        "ctxTokens5": 1775.348
+      },
+      "dev": {
+        "n": 12,
+        "R@1": 0.667,
+        "R@3": 0.75,
+        "R@5": 0.75,
+        "R@10": 0.875,
+        "MRR": 0.811,
+        "nDCG@5": 0.67,
+        "nDCG@10": 0.707,
+        "wrongDoc5": 0.05,
+        "docsInTop5": 1.167,
+        "ctxTokens5": 1842
+      },
+      "test": {
+        "n": 11,
+        "R@1": 0.909,
+        "R@3": 0.909,
+        "R@5": 0.909,
+        "R@10": 1,
+        "MRR": 0.924,
+        "nDCG@5": 0.863,
+        "nDCG@10": 0.895,
+        "wrongDoc5": 0.036,
+        "docsInTop5": 1.182,
+        "ctxTokens5": 1702.636
+      }
+    }
+  ]
+}

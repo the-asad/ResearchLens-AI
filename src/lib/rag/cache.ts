@@ -35,7 +35,7 @@ export function createLruCache<V>(max = 500, ttlMs = 60 * 60 * 1000, now: () => 
   };
 }
 
-/** Normalise a query for cache lookup (case/whitespace only — never semantic rewriting). */
+/** Normalise a query for cache lookup: NFC + whitespace only. Case is preserved ("BERT" ≠ "bert" for embedders). */
 export function normalizeQuery(q: string) {
-  return q.trim().replace(/\s+/g, " ").toLowerCase();
+  return q.normalize("NFC").trim().replace(/\s+/g, " ");
 }

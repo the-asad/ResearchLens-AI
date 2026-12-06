@@ -1,13 +1,16 @@
 /**
- * Embedding models under test. Every model has its own vector space; vectors are only ever
- * compared within one model. Disk cache keyed by model + role + sha1(text) avoids re-embedding.
+ * Embedding models under test, all behind the production content-addressed cache
+ * (src/lib/rag/embedding-cache.ts) with a durable file store scoped to the public corpus.
+ * Every model has its own vector space; vectors are only compared within one model.
  */
-import { createHash } from "node:crypto";
-import { readFile, appendFile, mkdir } from "node:fs/promises";
 import { env, pipeline, type FeatureExtractionPipeline } from "@huggingface/transformers";
-import { createGeminiEmbeddingProvider } from "../../src/lib/rag/embeddings";
+import { createGeminiEmbeddingProvider, type EmbeddingProvider } from "../../src/lib/rag/embeddings";
+import { withEmbeddingCache, newStats, type CacheStats } from "../../src/lib/rag/embedding-cache";
+import { EMBEDDING } from "../../src/lib/rag/config";
+import { fileEmbeddingStore } from "./embed-store.mjs";
 
 env.cacheDir = "eval/cache/hf";
+export const LAB_SCOPE = "corpus:researchlens-lm-attention-v1";
 
 export type Embedder = {
   id: string;
@@ -16,61 +19,51 @@ export type Embedder = {
   license: string;
   sizeMB: number;
   runtime: "api" | "local-onnx";
+  configVersion: string;
+  stats: CacheStats;
   embed(texts: string[], role: "query" | "document"): Promise<number[][]>;
 };
 
-const sha = (s: string) => createHash("sha1").update(s).digest("hex");
-
-async function cached(id: string, role: string, texts: string[], compute: (t: string[]) => Promise<number[][]>) {
-  await mkdir("eval/cache/emb", { recursive: true });
-  const file = `eval/cache/emb/${id.replace(/[^a-z0-9.-]/gi, "_")}.jsonl`;
-  const map = new Map<string, number[]>();
-  try {
-    for (const line of (await readFile(file, "utf8")).split("\n")) if (line) { const [k, v] = JSON.parse(line); map.set(k, v); }
-  } catch { /* empty cache */ }
-  const keys = texts.map((t) => sha(`${role}\u0000${t}`));
-  const missing = [...new Set(keys.filter((k) => !map.has(k)))];
-  if (missing.length) {
-    const byKey = new Map(keys.map((k, i) => [k, texts[i]]));
-    // Persist after every slice so an interrupted run (quota, crash) resumes where it stopped.
-    for (let s = 0; s < missing.length; s += 50) {
-      const part = missing.slice(s, s + 50);
-      const vecs = await compute(part.map((k) => byKey.get(k)!));
-      let lines = "";
-      part.forEach((k, i) => { map.set(k, vecs[i]); lines += JSON.stringify([k, vecs[i].map((x) => Math.round(x * 1e6) / 1e6)]) + "\n"; });
-      await appendFile(file, lines);
-    }
-  }
-  return keys.map((k) => map.get(k)!);
-}
-
-function local(id: string, model: string, dims: number, opts: { pooling: "cls" | "mean"; q: string; d: string; maxTokens: number; license: string; sizeMB: number }): Embedder {
-  let pipe: FeatureExtractionPipeline | undefined;
+function wrap(id: string, base: EmbeddingProvider, providerName: string, configVersion: string, meta: Omit<Embedder, "id" | "dims" | "embed" | "configVersion" | "stats">): Embedder {
+  const stats = newStats();
+  const cached = withEmbeddingCache(base, { providerName, configVersion, scope: LAB_SCOPE, store: fileEmbeddingStore(id), stats });
   return {
-    id, dims, maxTokens: opts.maxTokens, license: opts.license, sizeMB: opts.sizeMB, runtime: "local-onnx",
+    id, dims: base.dimensions, configVersion, stats, ...meta,
     async embed(texts, role) {
-      return cached(id, role, texts, async (todo) => {
-        pipe ??= (await pipeline("feature-extraction", model, { dtype: "q8" })) as FeatureExtractionPipeline;
-        const out: number[][] = [];
-        const bs = opts.maxTokens > 512 ? 2 : 16; // long-context models: small batches bound attention memory
-        for (let i = 0; i < todo.length; i += bs) {
-          const batch = todo.slice(i, i + bs).map((t) => (role === "query" ? opts.q : opts.d) + t);
-          const t = await pipe(batch, { pooling: opts.pooling, normalize: true });
-          out.push(...(t.tolist() as number[][]));
-        }
-        return out;
-      });
+      if (role === "document") return cached.embedDocuments(texts);
+      const out: number[][] = [];
+      for (const t of texts) out.push(await cached.embedQuery(t));
+      return out;
     },
   };
 }
 
+function localProvider(model: string, dims: number, opts: { pooling: "cls" | "mean"; q: string; d: string; maxTokens: number }): EmbeddingProvider {
+  let pipe: FeatureExtractionPipeline | undefined;
+  const run = async (texts: string[], prefix: string) => {
+    pipe ??= (await pipeline("feature-extraction", model, { dtype: "q8" })) as FeatureExtractionPipeline;
+    const out: number[][] = [];
+    const bs = opts.maxTokens > 512 ? 2 : 16; // long-context models: small batches bound attention memory
+    for (let i = 0; i < texts.length; i += bs) {
+      const t = await pipe(texts.slice(i, i + bs).map((x) => prefix + x), { pooling: opts.pooling, normalize: true });
+      out.push(...(t.tolist() as number[][]));
+    }
+    return out;
+  };
+  return { model, dimensions: dims, embedDocuments: (t) => run(t, opts.d), embedQuery: async (t) => (await run([t], opts.q))[0] };
+}
+
+function local(id: string, model: string, dims: number, opts: { pooling: "cls" | "mean"; q: string; d: string; maxTokens: number; license: string; sizeMB: number }): Embedder {
+  // The instruction prefixes and pooling change the vector for the same text → part of the config version.
+  const cfg = `${EMBEDDING.CONFIG_VERSION}|q=${opts.q}|d=${opts.d}|pool=${opts.pooling}|q8`;
+  return wrap(id, localProvider(model, dims, opts), "local-onnx", cfg, { maxTokens: opts.maxTokens, license: opts.license, sizeMB: opts.sizeMB, runtime: "local-onnx" });
+}
+
+let geminiBase: EmbeddingProvider | undefined;
 export function embedders(): Embedder[] {
-  const gemini = createGeminiEmbeddingProvider(process.env.GEMINI_API_KEY!, { batchSize: 50 });
+  geminiBase ??= createGeminiEmbeddingProvider(process.env.GEMINI_API_KEY ?? "", { batchSize: 50 });
   return [
-    {
-      id: "gemini-embedding-2@768", dims: 768, maxTokens: 8192, license: "API (free tier)", sizeMB: 0, runtime: "api",
-      embed: (texts, role) => cached("gemini-embedding-2@768", role, texts, (t) => (role === "query" ? Promise.all(t.map((x) => gemini.embedQuery(x))) : gemini.embedDocuments(t))),
-    },
+    wrap("gemini-embedding-2@768", geminiBase, "gemini", EMBEDDING.CONFIG_VERSION, { maxTokens: 8192, license: "API (free tier)", sizeMB: 0, runtime: "api" }),
     local("bge-small-en-v1.5", "Xenova/bge-small-en-v1.5", 384, { pooling: "cls", q: "Represent this sentence for searching relevant passages: ", d: "", maxTokens: 512, license: "MIT", sizeMB: 34 }),
     local("bge-base-en-v1.5", "Xenova/bge-base-en-v1.5", 768, { pooling: "cls", q: "Represent this sentence for searching relevant passages: ", d: "", maxTokens: 512, license: "MIT", sizeMB: 110 }),
     local("e5-base-v2", "Xenova/e5-base-v2", 768, { pooling: "mean", q: "query: ", d: "passage: ", maxTokens: 512, license: "MIT", sizeMB: 110 }),

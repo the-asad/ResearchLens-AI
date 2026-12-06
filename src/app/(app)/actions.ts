@@ -59,7 +59,11 @@ export async function deleteProject(formData: FormData) {
       const { error: storageError } = await supabase.storage.from(bucketFor(kind)).remove(paths);
       if (storageError) throw new Error("Could not delete stored files");
     }
-    for (const d of docs) await removeDerivedAssets(user.id, parsed.data.id, d.id);
+    const { purgeEmbeddingCacheForDocument } = await import("@/lib/rag/embedding-store");
+    for (const d of docs) {
+      await removeDerivedAssets(user.id, parsed.data.id, d.id);
+      await purgeEmbeddingCacheForDocument(user.id, d.id).catch(() => {});
+    }
     const { error: docError } = await supabase.from("documents").delete().eq("project_id", parsed.data.id);
     if (docError) throw new Error("Could not delete project documents");
   }
@@ -200,6 +204,8 @@ export async function deleteDocument(formData: FormData) {
   const { error: storageError } = await supabase.storage.from(bucketFor(doc.kind)).remove([doc.storage_path]);
   if (storageError) throw new Error("Could not delete the stored file");
   await removeDerivedAssets(user.id, doc.project_id, doc.id);
+  const { purgeEmbeddingCacheForDocument } = await import("@/lib/rag/embedding-store");
+  await purgeEmbeddingCacheForDocument(user.id, doc.id).catch(() => {});
 
   // Chunks (and future evidence rows) cascade from the document.
   const { error: deleteError } = await supabase.from("documents").delete().eq("id", doc.id).eq("owner_id", user.id);

@@ -7,6 +7,8 @@ import { CHUNKING } from "./config";
 import { chunkBlocks, embeddingText, type Chunk } from "./chunker";
 import { EmbeddingError, toPgVector, type EmbeddingProvider } from "./embeddings";
 import { extractStructure, PdfExtractionError, readPdf } from "./pdf/extract";
+import { contentHash } from "./embedding-cache";
+import { documentRepresentation, DOC_REP_VERSION } from "./doc-representation";
 
 export const PARSER_ID = "pdfjs(unpdf)+researchlens-layout-v1";
 
@@ -30,7 +32,7 @@ export type IngestDeps = {
   /** Download the original from private storage (authorised for this owner). */
   download(storagePath: string): Promise<Uint8Array>;
   /** Replace all chunks and mark ready in one transaction. Returns rows written. */
-  writeChunks(rows: ChunkRow[], patch: { title: string | null; page_count: number; processing_metadata: Record<string, unknown> }): Promise<number>;
+  writeChunks(rows: ChunkRow[], patch: { title: string | null; page_count: number; doc_embedding?: string; doc_embedding_model?: string; doc_rep_version?: string; processing_metadata: Record<string, unknown> }): Promise<number>;
   markFailed(message: string, metadata: Record<string, unknown>): Promise<void>;
   embedder: EmbeddingProvider;
   log?: (event: Record<string, unknown>) => void;
@@ -64,7 +66,16 @@ export async function ingestDocument(deps: IngestDeps, documentId: string): Prom
 
     const title = doc.title ?? claimed.original_filename.replace(/\.pdf$/i, "");
     const inputs = chunks.map((c) => embeddingText(title, c));
-    const vectors = await t("embed_ms", () => deps.embedder.embedDocuments(inputs));
+    const docRep = documentRepresentation(title, doc.blocks);
+    // Cached embedders (embedding-cache.ts) expose cumulative stats; snapshot to report this run only.
+    const cacheStats = () => ({ ...((deps.embedder as { stats?: Record<string, number> }).stats ?? {}) });
+    const statsBefore = cacheStats();
+    const [docVector, ...vectors] = await t("embed_ms", () => deps.embedder.embedDocuments([docRep, ...inputs]));
+    const statsAfter = cacheStats();
+    const delta = (k: string) => (statsAfter[k] ?? 0) - (statsBefore[k] ?? 0);
+    const embeddingCache = "requests" in statsAfter
+      ? { requested: delta("requests"), l1_hits: delta("l1Hits"), l2_hits: delta("l2Hits"), provider_embedded: delta("misses") }
+      : undefined;
 
     const rows: ChunkRow[] = chunks.map((c, i) => ({
       chunk_index: c.chunkIndex,
@@ -78,6 +89,7 @@ export async function ingestDocument(deps: IngestDeps, documentId: string): Prom
       embedding: toPgVector(vectors[i]),
       embedding_model: deps.embedder.model,
       metadata: {
+        content_hash: contentHash(inputs[i]),
         section_path: c.sectionPath,
         layout: c.layout,
         overlap_tokens: c.overlapTokens,
@@ -89,6 +101,9 @@ export async function ingestDocument(deps: IngestDeps, documentId: string): Prom
       deps.writeChunks(rows, {
         title,
         page_count: doc.pageCount,
+        doc_embedding: toPgVector(docVector),
+        doc_embedding_model: deps.embedder.model,
+        doc_rep_version: DOC_REP_VERSION,
         processing_metadata: {
           ingestion: "complete",
           processed_at: new Date().toISOString(),
@@ -102,6 +117,7 @@ export async function ingestDocument(deps: IngestDeps, documentId: string): Prom
           },
           embedding_model: deps.embedder.model,
           embedding_dimensions: deps.embedder.dimensions,
+          ...(embeddingCache ? { embedding_cache: embeddingCache } : {}),
           chunk_count: rows.length,
           empty_pages: doc.pages.filter((p) => p.empty).map((p) => p.pageNumber),
           warnings: doc.warnings,
@@ -109,7 +125,7 @@ export async function ingestDocument(deps: IngestDeps, documentId: string): Prom
         },
       }),
     );
-    log({ event: "ingest.complete", documentId, chunks: written, pages: doc.pageCount, ...timings });
+    log({ event: "ingest.complete", documentId, chunks: written, pages: doc.pageCount, ...(embeddingCache ? { embeddingCache } : {}), ...timings });
     return { ok: true, chunks: written, pages: doc.pageCount, title, timings, warnings: doc.warnings };
   } catch (err) {
     const { message, code } = describeFailure(err);
