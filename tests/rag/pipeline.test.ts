@@ -134,7 +134,7 @@ describe("ingestDocument()", () => {
   const baseDeps = () => ({
     claim: vi.fn(async () => ({ storage_path: "u/p/d/original.pdf", original_filename: "paper.pdf" })),
     download: vi.fn(async () => makePdf([{ lines: Array.from({ length: 30 }, (_, i) => ({ text: `Line ${i} of a research paper describing attention mechanisms in detail.`, x: 72, y: 720 - i * 12 })) }])),
-    writeChunks: vi.fn(async (rows: unknown[]) => rows.length),
+    writeChunks: vi.fn(async (rows: unknown[], patch?: unknown) => (void patch, rows.length)),
     markFailed: vi.fn(async () => {}),
     embedder,
   });
@@ -150,6 +150,9 @@ describe("ingestDocument()", () => {
     const deps = baseDeps();
     const r = await ingestDocument(deps, "doc");
     expect(r.ok).toBe(true);
+    const patch = deps.writeChunks.mock.calls[0][1] as unknown as { doc_embedding: string; doc_embedding_model: string; doc_rep_version: string };
+    expect(patch).toMatchObject({ doc_embedding_model: "test-embed", doc_rep_version: "docrep-title-abstract-v1" });
+    expect(patch.doc_embedding.slice(1, -1).split(",")).toHaveLength(3); // same model/dims as the chunks
     const rows = deps.writeChunks.mock.calls[0][0] as { embedding_model: string; page_start: number }[];
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.every((x) => x.embedding_model === "test-embed" && x.page_start === 1)).toBe(true);
@@ -172,13 +175,17 @@ describe("ingestDocument()", () => {
 });
 
 describe("caching and usage accounting", () => {
-  it("caches query embeddings and rerank results per user, never across users", async () => {
+  it("caches query embeddings (owner-scoped embedding cache) and rerank results per user, never across users", async () => {
     const { clearRagCaches } = await import("@/lib/rag/pipeline");
+    const { withEmbeddingCache, memoryStore, clearL1 } = await import("@/lib/rag/embedding-cache");
     clearRagCaches();
+    clearL1();
     const embedQuery = vi.fn(async () => [1, 0, 0]);
-    const emb: EmbeddingProvider = { ...embedder, embedQuery };
+    const base: EmbeddingProvider = { ...embedder, embedQuery };
+    const store = memoryStore();
+    const forUser = (u: string) => withEmbeddingCache(base, { providerName: "test", configVersion: "v1", scope: u, store });
     const rerank = vi.fn(rerankBy((t) => (t.includes("h = 8") ? 3 : 0)));
-    const run = (user: string) => ask({ store: fakeStore(), embedder: emb, rerank, rerankerId: "t", cacheScope: user }, { query: "How many heads?", projectId: PROJECT, skipGeneration: true });
+    const run = (user: string) => ask({ store: fakeStore(), embedder: forUser(user), rerank, rerankerId: "t", cacheScope: user }, { query: "How many heads?", projectId: PROJECT, skipGeneration: true });
     const a1 = await run("user-a");
     const a2 = await run("user-a");
     const b1 = await run("user-b");
@@ -224,5 +231,17 @@ describe("cross-paper questions", () => {
     const r = await ask({ store: two(), embedder, rerank: rerankBy((t) => (t.startsWith("Paper A") ? 3 : 0)), generate: undefined }, { query: "Compare how both papers treat NSP", projectId: PROJECT, skipGeneration: true });
     expect(r.debug.queryAnalysis).toMatchObject({ evidenceDocuments: 1 });
     expect(r.sufficiency).toBe("WEAK");
+  });
+  it("a comparison-worded question over a single-paper scope stays on the single-paper path", async () => {
+    // Regression (M4 end-to-end run): cross-paper handling forced WEAK on a one-paper project.
+    const r = await ask({ store: fakeStore(), embedder, rerank: rerankBy((t) => (t.includes("h = 8") ? 3 : 0)), generate: undefined }, { query: "Compare the encoder and the heads", projectId: PROJECT, skipGeneration: true });
+    expect(r.debug.queryAnalysis).toMatchObject({ multiPaper: false });
+    expect(r.debug.ranking).toBe("dense");
+    expect(r.sufficiency).toBe("SUFFICIENT");
+  });
+  it("a multi-paper question restricted to one selected document is treated as single-paper", async () => {
+    const r = await ask({ store: two(), embedder, rerank: rerankBy((t) => (t.includes("NSP") ? 3 : 0)), generate: undefined }, { query: "Do the papers agree about removing NSP?", projectId: PROJECT, documentIds: [DOC], skipGeneration: true });
+    expect(r.debug.queryAnalysis).toMatchObject({ multiPaper: false });
+    expect(r.sufficiency).toBe("SUFFICIENT");
   });
 });

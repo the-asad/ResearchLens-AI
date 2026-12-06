@@ -46,6 +46,9 @@ export type Database = {
           error_message: string | null;
           processing_metadata: Json;
           kind: DocumentKind;
+          doc_embedding: string | null;
+          doc_embedding_model: string | null;
+          doc_rep_version: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -108,6 +111,36 @@ export type Database = {
           metadata?: Json;
         };
         Update: never;
+        Relationships: [];
+      };
+      embedding_cache: {
+        Row: {
+          owner_id: string;
+          cache_key: string;
+          content_hash: string;
+          provider: string;
+          model: string;
+          dimensions: number;
+          task_type: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY";
+          modality: "text" | "image";
+          config_version: string;
+          embedding: string;
+          created_at: string;
+          last_used_at: string;
+        };
+        Insert: {
+          owner_id: string;
+          cache_key: string;
+          content_hash: string;
+          provider: string;
+          model: string;
+          dimensions: number;
+          task_type: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY";
+          modality?: "text" | "image";
+          config_version: string;
+          embedding: string;
+        };
+        Update: { last_used_at?: string };
         Relationships: [];
       };
       ingestion_jobs: {
@@ -176,6 +209,10 @@ export type Database = {
       claim_document_for_processing: {
         Args: { p_document_id: string; p_owner_id: string; p_stale_after?: string };
         Returns: Database["public"]["Tables"]["documents"]["Row"][];
+      };
+      match_documents: {
+        Args: { query_embedding: string; p_project_id: string; p_embedding_model: string; p_document_ids?: string[] | null };
+        Returns: { document_id: string; similarity: number }[];
       };
       claim_ingestion_job: {
         Args: { p_worker: string; p_kinds: string[]; p_stale_after?: string };

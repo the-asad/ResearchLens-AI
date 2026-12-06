@@ -20,3 +20,17 @@
 - Rerank results are cached per user/project/query/candidate set to avoid repeated LLM calls.
 
 **Reconsider when** a GPU worker exists, or a domain-tuned reranker beats dense order on R@5 and MRR simultaneously on this benchmark.
+
+## Update — Milestone 4 (rerankers on top of the document-aware candidate ranking, 13 papers)
+
+| reranker (top-30 of the M4 candidate ranking) | MRR | R@1 | R@5 | R@10 | nDCG@10 | test MRR | latency p50 / p95 (M2 CPU) |
+|---|---|---|---|---|---|---|---|
+| none (M4 production ranking) | 0.710 | 0.496 | **0.909** | **0.937** | **0.698** | 0.718 | 0 |
+| ms-marco-MiniLM-L-6-v2 | 0.555 | 0.346 | 0.737 | 0.881 | 0.551 | 0.572 | 0.8 s / 1.1 s |
+| bge-reranker-v2-m3 (offline ceiling) | **0.728** | **0.535** | 0.830 | 0.898 | 0.687 | 0.791 | 14.9 s / 18.9 s |
+
+Better first-stage ranking did **not** make the cross-encoders useful on this CPU: MiniLM still hurts; v2-m3
+still trades Recall@5/10 for top-1 and costs ~15 s per query. Parent-child (ADR 0004) achieved a larger MRR
+gain (+0.106 on 5 papers) *without* losing recall and with zero query-time cost. Decision unchanged: no
+cross-encoder in the request path; v2-m3 remains a GPU-worker option. The LLM grader is kept for the
+sufficiency judgement only (see RAG.md, Milestone 4 quota section).

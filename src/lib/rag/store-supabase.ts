@@ -44,6 +44,25 @@ export function supabaseRetrievalStore(supabase: UserClient): RetrievalStore {
       if (error) throw new Error("neighbour query failed");
       return data.map(({ id, ...rest }) => ({ chunk_id: id, ...rest }));
     },
+    async documentScores({ embedding, projectId, model, documentIds }) {
+      const { data, error } = await supabase.rpc("match_documents", {
+        query_embedding: embedding,
+        p_project_id: projectId,
+        p_embedding_model: model,
+        p_document_ids: documentIds,
+      });
+      if (error) throw new Error("document scoring failed");
+      if (!data.length) return [];
+      // Provenance of each document vector (RLS-scoped read) so the caller can reject vectors built
+      // with another model or document-representation version.
+      const { data: prov, error: provError } = await supabase
+        .from("documents")
+        .select("id, doc_embedding_model, doc_rep_version")
+        .in("id", data.map((d) => d.document_id));
+      if (provError) throw new Error("document scoring failed");
+      const byId = new Map((prov ?? []).map((d) => [d.id, d]));
+      return data.map((d) => ({ document_id: d.document_id, similarity: d.similarity, model: byId.get(d.document_id)?.doc_embedding_model ?? null, rep_version: byId.get(d.document_id)?.doc_rep_version ?? null }));
+    },
     async details(chunkIds) {
       const { data, error } = await supabase
         .from("document_chunks")

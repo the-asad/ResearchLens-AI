@@ -219,6 +219,41 @@ do $$ begin
   end if;
 end $$;
 
+-- Milestone 4: embedding cache is service-role only; document scoring is owner-scoped.
+reset role;
+insert into public.embedding_cache (owner_id, cache_key, content_hash, provider, model, dimensions, task_type, config_version, embedding)
+values ('aaaaaaaa-0000-4000-8000-000000000001', repeat('a', 64), repeat('b', 64), 'gemini', 'test-model', 768, 'RETRIEVAL_DOCUMENT', 'v1', array_fill(0.1::real, array[768])::extensions.vector);
+update public.documents set status = 'ready', doc_embedding = array_fill(0.1::real, array[768])::extensions.vector, doc_embedding_model = 'test-model'
+  where id = (select v from _ids where k = 'ds');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-4000-8000-000000000001","role":"authenticated"}', true);
+do $$
+declare n int; pa uuid := (select v from _ids where k = 'pa');
+begin
+  begin
+    perform 1 from public.embedding_cache limit 1;
+    raise exception 'FAIL: user can read embedding_cache';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.documents set doc_embedding = null where id = (select v from _ids where k = 'ds');
+    raise exception 'FAIL: user can write doc_embedding';
+  exception when insufficient_privilege then null;
+  end;
+  select count(*) into n from public.match_documents(array_fill(0.1::real, array[768])::extensions.vector, pa, 'test-model');
+  if n <> 1 then raise exception 'FAIL: owner match_documents returned %', n; end if;
+  select count(*) into n from public.match_documents(array_fill(0.1::real, array[768])::extensions.vector, pa, 'other-model');
+  if n <> 0 then raise exception 'FAIL: match_documents mixed embedding models'; end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-0000-4000-8000-000000000002","role":"authenticated"}', true);
+do $$
+declare n int;
+begin
+  select count(*) into n from public.match_documents(array_fill(0.1::real, array[768])::extensions.vector, (select v from _ids where k = 'pa'), 'test-model');
+  if n <> 0 then raise exception 'FAIL: cross-tenant match_documents returned %', n; end if;
+end $$;
+reset role;
+
 -- anon has no access at all
 reset role;
 set local role anon;

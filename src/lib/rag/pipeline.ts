@@ -13,15 +13,15 @@ import { toPgVector, type EmbeddingProvider } from "./embeddings";
 import { dedupeCandidates, reciprocalRankFusion } from "./retrieval";
 import { assessCrossPaperSufficiency, assessSufficiency, selectEvidence, selectEvidenceDiverse } from "./sufficiency";
 import { analyzeQuery } from "./query-features";
+import { capPerDocument, rankWithDocumentPrior, unscoredDocuments } from "./doc-ranking";
+import { DOC_REP_VERSION } from "./doc-representation";
 import { validateCitations, validateSentences, type CitedSentence, type ValidatedCitation } from "./citations";
 import type { Candidate, EvidencePassageOut, RetrievalStore, ScopedDocument, Sufficiency } from "./types";
 import { createLruCache, normalizeQuery, scopedKey } from "./cache";
 
-/** Per-instance caches (keys always include the user scope and model/version). */
-const queryEmbeddingCache = createLruCache<number[]>(500, 60 * 60 * 1000);
+/** Per-instance rerank cache (keys include the user scope, project and reranker version). Query embeddings are cached by the owner-scoped embedding cache (embedding-cache.ts). */
 const rerankCache = createLruCache<{ grades: Record<string, number>; meta: StageMeta }>(300, 30 * 60 * 1000);
 export function clearRagCaches() {
-  queryEmbeddingCache.clear();
   rerankCache.clear();
 }
 
@@ -68,6 +68,9 @@ export type AskInput = {
   skipGeneration?: boolean;
 };
 
+/** applied · single-document (≤1 scored paper, nothing to discriminate) · incomplete-coverage (a candidate paper has no valid vector) · unavailable (no scoring) · error (scoring failed). */
+export type DocumentPriorStatus = "applied" | "single-document" | "incomplete-coverage" | "unavailable" | "error";
+
 export type DebugTrace = {
   query: string;
   projectId: string;
@@ -81,6 +84,13 @@ export type DebugTrace = {
   sufficiency: Sufficiency | null;
   /** Deterministic query analysis (no LLM): drives cross-paper selection. */
   queryAnalysis?: { kind: string; multiPaper: boolean; evidenceDocuments?: number };
+  /** Which ranking path ran (ADR 0011/0012). */
+  ranking?: "dense" | "dense+doc-prior" | "dense+doc-cap" | "lexical-fallback";
+  documentsScored?: number;
+  /** Candidate papers without a valid document vector (the prior is then skipped). */
+  documentsUnscored?: number;
+  /** Why the document prior did or did not run (single-paper path only). */
+  documentPrior?: DocumentPriorStatus;
   final: { evidenceId: string; chunkId: string; role: string; grade?: number; pages: string; section: string | null }[];
   invalidCitations: string[];
   /** What the generator returned before validation (no text): helps diagnose false abstentions. */
@@ -174,34 +184,83 @@ export async function ask(
   const titles = new Map<string, ScopedDocument>(scopedDocs.map((d) => [d.id, d]));
   const authorised = new Set(scopedDocs.map((d) => d.id));
 
-  // 2. Retrieve: dense and lexical in parallel. Dense failure degrades to lexical-only.
-  const [dense, lexical] = await Promise.all([
-    time("dense_ms", async () => {
-      try {
-        const qKey = deps.cacheScope ? scopedKey([deps.cacheScope, deps.embedder.model, deps.embedder.dimensions, normalizeQuery(input.query)]) : null;
-        let vector = qKey ? queryEmbeddingCache.get(qKey) : undefined;
-        if (vector) debug.usage.embeddingCacheHits++;
-        else {
-          vector = await time("embed_query_ms", () => deps.embedder.embedQuery(input.query));
-          debug.usage.embeddingCalls++;
-          if (qKey) queryEmbeddingCache.set(qKey, vector);
-        }
-        return await deps.store.dense({ embedding: toPgVector(vector), projectId: input.projectId, model: deps.embedder.model, documentIds, k: RETRIEVAL.DENSE_K });
-      } catch {
-        debug.denseStatus = "unavailable";
-        return [];
-      }
-    }),
-    time("lexical_ms", () => deps.store.lexical({ query: input.query, projectId: input.projectId, documentIds, k: RETRIEVAL.LEXICAL_K })),
-  ]);
+  // 2. Retrieve (Milestone 4, ADR 0011/0012): dense-first. Lexical search is a FALLBACK used only
+  //    when dense retrieval is unavailable — equal-weight fusion and lexical augmentation were both
+  //    measured to hurt on the 13-paper benchmark.
+  const analysed = analyzeQuery(input.query);
+  // Cross-paper handling (per-paper cap, ≥2-paper sufficiency) only makes sense when the scope
+  // actually contains several papers; with one paper it would only demote evidence and force WEAK.
+  const features = { ...analysed, multiPaper: analysed.multiPaper && authorised.size >= 2 };
+  debug.queryAnalysis = { kind: features.kind, multiPaper: features.multiPaper };
+  let queryVector: string | null = null;
+  const dense = await time("dense_ms", async () => {
+    try {
+      const stats = (deps.embedder as { stats?: { misses: number; l1Hits: number; l2Hits: number } }).stats;
+      const before = stats ? { m: stats.misses, h: stats.l1Hits + stats.l2Hits } : null;
+      const vector = await time("embed_query_ms", () => deps.embedder.embedQuery(input.query));
+      if (stats && before) {
+        debug.usage.embeddingCalls += stats.misses - before.m;
+        debug.usage.embeddingCacheHits += stats.l1Hits + stats.l2Hits - before.h;
+      } else debug.usage.embeddingCalls++;
+      queryVector = toPgVector(vector);
+      return await deps.store.dense({ embedding: queryVector, projectId: input.projectId, model: deps.embedder.model, documentIds, k: RETRIEVAL.DENSE_K });
+    } catch {
+      debug.denseStatus = "unavailable";
+      return [];
+    }
+  });
   // Defence in depth: drop anything outside the authorised scope (should never happen).
   const inScope = <T extends { document_id: string }>(rows: T[]) => rows.filter((r) => authorised.has(r.document_id));
   const denseHits = inScope(dense);
-  const lexicalHits = inScope(lexical);
+  const lexicalHits = denseHits.length
+    ? []
+    : inScope(await time("lexical_ms", () => deps.store.lexical({ query: input.query, projectId: input.projectId, documentIds, k: RETRIEVAL.LEXICAL_K })));
   debug.dense = denseHits.map((h, i) => ({ chunkId: h.chunk_id, rank: i + 1, similarity: round(h.similarity), page: h.page_start, section: h.section_title }));
   debug.lexical = lexicalHits.map((h, i) => ({ chunkId: h.chunk_id, rank: i + 1, score: round(h.rank), page: h.page_start, section: h.section_title }));
 
-  const fused = dedupeCandidates(reciprocalRankFusion(denseHits, lexicalHits));
+  let ordered: Candidate[];
+  if (denseHits.length) {
+    const scored = denseHits.map((h, i) => {
+      const { similarity, ...rest } = h;
+      return { item: { ...rest, dense: { rank: i + 1, similarity }, rrf: 0, fusedRank: 0 } as Candidate, doc: h.document_id, score: similarity };
+    });
+    if (features.multiPaper) {
+      ordered = capPerDocument(scored, RETRIEVAL.MULTI_PAPER_DOC_CAP, 10).map((x) => x.item);
+      debug.ranking = "dense+doc-cap";
+    } else {
+      // Document prior (ADR 0011). Only vectors from the query's embedding model AND the current
+      // document-representation version count. The prior is applied only with full coverage: every
+      // paper among the candidates must have a valid score — otherwise plain dense order, unchanged.
+      // Missing document vectors are never generated at query time.
+      let docScores = new Map<string, number>();
+      let priorStatus: DocumentPriorStatus = "unavailable";
+      if (deps.store.documentScores && queryVector) {
+        try {
+          const rows = await time("doc_scores_ms", () => deps.store.documentScores!({ embedding: queryVector!, projectId: input.projectId, model: deps.embedder.model, documentIds }));
+          docScores = new Map(
+            rows.filter((r) => authorised.has(r.document_id) && r.model === deps.embedder.model && r.rep_version === DOC_REP_VERSION).map((r) => [r.document_id, r.similarity]),
+          );
+          priorStatus = "incomplete-coverage";
+        } catch {
+          docScores = new Map(); // degrade to plain dense ranking, never fail the question
+          priorStatus = "error";
+        }
+      }
+      const unscored = unscoredDocuments(scored, docScores);
+      const usePrior = priorStatus !== "error" && docScores.size >= 2 && unscored.size === 0;
+      if (usePrior) priorStatus = "applied";
+      else if (priorStatus === "incomplete-coverage" && unscored.size === 0) priorStatus = "single-document";
+      ordered = usePrior ? rankWithDocumentPrior(scored, docScores, RETRIEVAL.DOC_PRIOR_BETA).map((x) => x.item) : scored.map((x) => x.item);
+      debug.ranking = usePrior ? "dense+doc-prior" : "dense";
+      debug.documentsScored = docScores.size;
+      debug.documentPrior = priorStatus;
+      if (unscored.size) debug.documentsUnscored = unscored.size;
+    }
+  } else {
+    ordered = reciprocalRankFusion([], lexicalHits);
+    debug.ranking = "lexical-fallback";
+  }
+  const fused = dedupeCandidates(ordered);
   fused.forEach((c, i) => (c.fusedRank = i + 1));
   const writeFusedDebug = () =>
     (debug.fused = fused.map((c) => ({
@@ -222,8 +281,6 @@ export async function ask(
   }
 
   // 3. Rerank a bounded candidate set.
-  const features = analyzeQuery(input.query);
-  debug.queryAnalysis = { kind: features.kind, multiPaper: features.multiPaper };
   const pool = fused.slice(0, RETRIEVAL.RERANK_CANDIDATES);
   let sufficiency: Sufficiency;
   let selected: Candidate[];

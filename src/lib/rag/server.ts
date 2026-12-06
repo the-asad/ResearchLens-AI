@@ -4,12 +4,28 @@ import { createClient } from "@/lib/supabase/server";
 import { serverEnv, storageBucket } from "@/lib/env.server";
 import type { Json } from "@/lib/database.types";
 import { createGeminiEmbeddingProvider, EmbeddingError, type EmbeddingProvider } from "./embeddings";
+import { withEmbeddingCache, type CacheStats } from "./embedding-cache";
+import { supabaseEmbeddingStore } from "./embedding-store";
+import { EMBEDDING } from "./config";
 import { ingestDocument, type IngestResult } from "./ingest";
 import { ask, type AskInput, type AskResult } from "./pipeline";
 import { llmGenerate, llmRerank } from "./ai";
 import { supabaseRetrievalStore } from "./store-supabase";
 
 let embedder: EmbeddingProvider | undefined;
+
+/**
+ * Owner-scoped cached embedder: L1 in-memory + L2 durable (public.embedding_cache). Unchanged
+ * evidence or repeated questions never call the provider again for the same owner/model/config.
+ */
+export function embedderFor(ownerId: string): EmbeddingProvider & { stats: CacheStats } {
+  return withEmbeddingCache(getEmbedder(), {
+    providerName: "gemini",
+    configVersion: EMBEDDING.CONFIG_VERSION,
+    scope: ownerId,
+    store: supabaseEmbeddingStore(),
+  });
+}
 
 export function getEmbedder(): EmbeddingProvider {
   if (!embedder) {
@@ -78,7 +94,7 @@ async function processPhase1(userId: string, documentId: string): Promise<Ingest
           .eq("owner_id", userId)
           .eq("status", "processing");
       },
-      embedder: getEmbedder(),
+      embedder: embedderFor(userId),
       log: (e) => console.info(JSON.stringify(e)),
     },
     documentId,
@@ -91,7 +107,7 @@ export async function askForUser(userId: string, input: AskInput): Promise<AskRe
   return ask(
     {
       store: supabaseRetrievalStore(supabase),
-      embedder: getEmbedder(),
+      embedder: embedderFor(userId),
       rerank: llmRerank,
       rerankerId: "llm-grader-v1",
       generate: llmGenerate,

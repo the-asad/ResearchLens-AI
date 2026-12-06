@@ -365,3 +365,53 @@ Decisions are recorded as ADRs in [`docs/adr/`](adr). This section summarises wh
   questions**: blocked by free-tier daily quotas on the benchmark day.
 - **End-to-end phase 2 on a user upload through the UI**: workers run locally; awaiting a UI
   "Reprocess" and note uploads (and the Gemini embedding quota reset).
+
+---
+
+# Milestone 4 — retrieval intelligence and quota-efficient multi-paper RAG
+
+Branch `milestone-4/retrieval-intelligence`. Artefacts: `eval/results/m4/`. Decisions: ADR 0010–0012,
+updates to ADR 0004 and 0006. Concepts: `docs/learning/milestone-4-retrieval.md`.
+
+## Method discipline
+- Same 13-paper corpus and 50 labelled questions; labels unchanged.
+- Fixed **dev/test split** (sha1(question id) parity, 26 dev / 19 test answerable) decided before the
+  experiments; every tuned parameter (β, w, child size choice) is selected on **dev only** and
+  reported on test and all.
+- Local bge-base for screening; Gemini only for the configurations that survive screening, after an
+  explicit API plan (vectors needed / cached / new calls).
+
+## What changed in production
+1. **Persistent content-addressed embedding cache** (ADR 0010): L1 in-memory + L2
+   `public.embedding_cache` (service role only, owner-scoped, vectors + hashes only). Used by
+   ingestion, the indexer and Research Chat. Query normalisation no longer lower-cases.
+2. **Dense-first, intent-routed ranking** (ADR 0011/0012): equal-weight dense+lexical RRF is removed;
+   lexical search is a fallback only when dense retrieval is unavailable.
+   - single-paper intent → document prior `norm(chunk) + 2·norm(document)` over the dense top-50;
+   - multi-paper intent → at most 2 chunks per paper in the top 10;
+   - any candidate paper without a valid document vector (other model / representation version, or a
+     paper indexed before Milestone 4), a one-paper scope, or a scoring failure → plain dense order,
+     unchanged; the trace reports why (`documentPrior`).
+3. **Document representation** (`title + abstract`) embedded at ingestion through the cache and stored in
+   `documents.doc_embedding`; `match_documents()` is `SECURITY INVOKER`, owner- and project-scoped.
+   Existing papers get their document vector at the next (re)processing; until then ranking is plain dense.
+
+## Headline results
+| | baseline (M3) | Milestone 4 production | Δ |
+|---|---|---|---|
+| 13 papers, all 45 — MRR | 0.685 | 0.710 | +3.6 % |
+| R@1 / R@5 / R@10 | 0.452 / 0.898 / 0.943 | 0.496 / 0.909 / 0.937 | +0.044 / +0.011 / −0.006 |
+| wrong-document share @5 | 0.080 | 0.040 | −50 % |
+| BERT set MRR, 1 → 13 papers | 0.806 → 0.639 | 0.806 → 0.806 | degradation removed (n = 6) |
+| test split MRR | 0.692 | 0.718 | |
+
+Not yet in production: **parent-child** (5-paper Gemini validation MRR 0.754 → 0.860 with Recall@5
+unchanged — the largest measured gain; pending the 13-paper validation and a quota plan, ADR 0004).
+
+## Quota efficiency (measured)
+Milestone-4 experiments requested 6,165 Gemini vectors; 632 were embedded (89.7 % avoided). An
+uncached Research Chat question now costs: document embeddings 0, query embedding 1 (0 when repeated
+for the same owner), document scoring 0 API calls (SQL), reranker/grader 1 generative call, answer 1
+generative call — **2 generative calls, not the 1-call target**: the LLM grader is kept as the
+sufficiency judge because retrieval signals could not replace it (top-1 similarity AUROC 0.96 but every
+unanswerable question was topical — abstaining on all of them would also abstain on 4/45 answerable).

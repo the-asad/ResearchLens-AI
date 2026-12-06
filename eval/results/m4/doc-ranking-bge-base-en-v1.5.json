@@ -1,0 +1,239 @@
+{
+  "plan": {
+    "model": "bge-base-en-v1.5",
+    "docRepresentations": {
+      "needed": 39,
+      "cached": 0,
+      "newCalls": 39
+    },
+    "chunks": {
+      "needed": 782,
+      "cached": 716,
+      "newCalls": 66
+    },
+    "queries": {
+      "needed": 38,
+      "cached": 38,
+      "newCalls": 0
+    }
+  },
+  "stats": {
+    "requests": 859,
+    "l1Hits": 0,
+    "l2Hits": 0,
+    "misses": 859,
+    "providerCalls": 40,
+    "storeErrors": 0
+  },
+  "results": [
+    {
+      "method": "rep:title",
+      "all": {
+        "n": 38,
+        "docR@1": 0.474,
+        "docR@3": 0.816,
+        "docMRR": 0.652
+      },
+      "dev": {
+        "n": 19,
+        "docR@1": 0.474,
+        "docR@3": 0.842,
+        "docMRR": 0.671
+      },
+      "test": {
+        "n": 19,
+        "docR@1": 0.474,
+        "docR@3": 0.789,
+        "docMRR": 0.634
+      },
+      "misses": [
+        "F01→roberta(4)",
+        "F02→roberta(2)",
+        "F03→roberta(2)",
+        "F06→longformer(3)",
+        "P04→longformer(2)",
+        "I01→transformer(2)",
+        "I03→linformer(13)",
+        "N01→albert(3)",
+        "N02→reformer(4)",
+        "N05→reformer(3)",
+        "M01→reformer(3)",
+        "M02→linformer(2)",
+        "M04→distilbert(4)",
+        "W01→longformer(5)",
+        "W02→linformer(7)",
+        "W03→reformer(2)",
+        "D01→transformer_xl(2)",
+        "D02→reformer(9)",
+        "A01→longformer(3)",
+        "A02→distilbert(3)"
+      ]
+    },
+    {
+      "method": "rep:title_abstract",
+      "all": {
+        "n": 38,
+        "docR@1": 0.658,
+        "docR@3": 0.921,
+        "docMRR": 0.779
+      },
+      "dev": {
+        "n": 19,
+        "docR@1": 0.526,
+        "docR@3": 0.895,
+        "docMRR": 0.694
+      },
+      "test": {
+        "n": 19,
+        "docR@1": 0.789,
+        "docR@3": 0.947,
+        "docMRR": 0.864
+      },
+      "misses": [
+        "F01→roberta(4)",
+        "F02→electra(3)",
+        "F03→roberta(3)",
+        "F06→roberta(2)",
+        "F07→reformer(3)",
+        "P04→longformer(3)",
+        "I03→linformer(9)",
+        "M01→electra(2)",
+        "M04→roberta(4)",
+        "W02→performer(2)",
+        "W03→transformer_xl(3)",
+        "D01→roberta(2)",
+        "A02→roberta(3)"
+      ]
+    },
+    {
+      "method": "rep:title_abstract_headings",
+      "all": {
+        "n": 38,
+        "docR@1": 0.684,
+        "docR@3": 0.842,
+        "docMRR": 0.76
+      },
+      "dev": {
+        "n": 19,
+        "docR@1": 0.632,
+        "docR@3": 0.842,
+        "docMRR": 0.735
+      },
+      "test": {
+        "n": 19,
+        "docR@1": 0.737,
+        "docR@3": 0.842,
+        "docMRR": 0.785
+      },
+      "misses": [
+        "F01→roberta(3)",
+        "F02→electra(2)",
+        "F06→roberta(10)",
+        "P04→longformer(2)",
+        "I03→linformer(3)",
+        "M01→electra(9)",
+        "M04→electra(3)",
+        "M05→transformer_xl(12)",
+        "W01→longformer(11)",
+        "W03→transformer_xl(13)",
+        "D02→reformer(12)",
+        "A02→electra(3)"
+      ]
+    },
+    {
+      "method": "chunks:max",
+      "all": {
+        "n": 38,
+        "docR@1": 0.947,
+        "docR@3": 1,
+        "docMRR": 0.974
+      },
+      "dev": {
+        "n": 19,
+        "docR@1": 1,
+        "docR@3": 1,
+        "docMRR": 1
+      },
+      "test": {
+        "n": 19,
+        "docR@1": 0.895,
+        "docR@3": 1,
+        "docMRR": 0.947
+      },
+      "misses": [
+        "A01→longformer(2)",
+        "A02→t5(2)"
+      ]
+    },
+    {
+      "method": "chunks:top3mean",
+      "all": {
+        "n": 38,
+        "docR@1": 0.947,
+        "docR@3": 1,
+        "docMRR": 0.974
+      },
+      "dev": {
+        "n": 19,
+        "docR@1": 1,
+        "docR@3": 1,
+        "docMRR": 1
+      },
+      "test": {
+        "n": 19,
+        "docR@1": 0.895,
+        "docR@3": 1,
+        "docMRR": 0.947
+      },
+      "misses": [
+        "A01→longformer(2)",
+        "A02→t5(2)"
+      ]
+    },
+    {
+      "method": "rrf(rep:title_abstract, chunks:max)",
+      "all": {
+        "n": 38,
+        "docR@1": 0.816,
+        "docR@3": 0.974,
+        "docMRR": 0.897
+      },
+      "dev": {
+        "n": 19,
+        "docR@1": 0.789,
+        "docR@3": 0.947,
+        "docMRR": 0.882
+      },
+      "test": {
+        "n": 19,
+        "docR@1": 0.842,
+        "docR@3": 1,
+        "docMRR": 0.912
+      },
+      "misses": [
+        "F01→roberta(3)",
+        "F02→electra(2)",
+        "P04→longformer(2)",
+        "I03→performer(4)",
+        "M04→roberta(2)",
+        "W03→transformer_xl(2)",
+        "A02→roberta(2)"
+      ]
+    }
+  ],
+  "abstracts": {
+    "transformer": 2000,
+    "bert": 1068,
+    "transformer_xl": 1194,
+    "xlnet": 1015,
+    "roberta": 861,
+    "albert": 970,
+    "distilbert": 1166,
+    "t5": 1130,
+    "reformer": 772,
+    "electra": 1559,
+    "longformer": 1169,
+    "linformer": 784,
+    "performer": 1348
+  }
+}
