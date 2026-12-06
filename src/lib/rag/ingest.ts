@@ -117,6 +117,8 @@ export async function ingestDocument(deps: IngestDeps, documentId: string): Prom
           },
           embedding_model: deps.embedder.model,
           embedding_dimensions: deps.embedder.dimensions,
+          // Fingerprint of the document-representation text: lets deletion purge its cached vector.
+          doc_rep_hash: contentHash(docRep),
           ...(embeddingCache ? { embedding_cache: embeddingCache } : {}),
           chunk_count: rows.length,
           empty_pages: doc.pages.filter((p) => p.empty).map((p) => p.pageNumber),

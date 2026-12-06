@@ -389,7 +389,9 @@ updates to ADR 0004 and 0006. Concepts: `docs/learning/milestone-4-retrieval.md`
    lexical search is a fallback only when dense retrieval is unavailable.
    - single-paper intent → document prior `norm(chunk) + 2·norm(document)` over the dense top-50;
    - multi-paper intent → at most 2 chunks per paper in the top 10;
-   - missing document vectors / scoring failure → plain dense order (explicit in the trace).
+   - any candidate paper without a valid document vector (other model / representation version, or a
+     paper indexed before Milestone 4), a one-paper scope, or a scoring failure → plain dense order,
+     unchanged; the trace reports why (`documentPrior`).
 3. **Document representation** (`title + abstract`) embedded at ingestion through the cache and stored in
    `documents.doc_embedding`; `match_documents()` is `SECURITY INVOKER`, owner- and project-scoped.
    Existing papers get their document vector at the next (re)processing; until then ranking is plain dense.

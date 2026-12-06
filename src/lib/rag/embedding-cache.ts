@@ -134,6 +134,47 @@ export function withEmbeddingCache(
   };
 }
 
+/**
+ * Lookups the purge needs. Every implementation is owner-scoped. Any lookup may throw; the purge then
+ * aborts (fail closed) rather than guessing that a fingerprint is unused.
+ */
+export type CachePurgeOps = {
+  /** Content hashes of this document's chunks (phase 1 + phase 2 evidence). */
+  chunkHashes(): Promise<string[]>;
+  /** Fingerprint of this document's representation text (title + abstract), if recorded. */
+  docRepHash(): Promise<string | null>;
+  /** Which of `hashes` are still used by the owner's OTHER documents (chunks or document representations). */
+  stillUsedElsewhere(hashes: string[]): Promise<Set<string>>;
+  /** Delete the owner's RETRIEVAL_DOCUMENT cache rows with these content hashes. Returns rows deleted. */
+  deleteHashes(hashes: string[]): Promise<number>;
+};
+
+export type CachePurgeResult = { status: "purged" | "nothing" | "aborted"; deleted: number };
+
+/**
+ * Remove cached document vectors that belonged ONLY to a deleted document — chunk vectors and the
+ * document-representation vector — keeping any fingerprint another document of the same owner still
+ * uses. Pure orchestration (unit-tested); fails closed: if any lookup fails, nothing is deleted.
+ */
+export async function purgeCacheEntries(ops: CachePurgeOps, log: (e: Record<string, unknown>) => void = () => {}): Promise<CachePurgeResult> {
+  let candidates: string[];
+  let keep: Set<string>;
+  try {
+    const [chunks, rep] = await Promise.all([ops.chunkHashes(), ops.docRepHash()]);
+    candidates = [...new Set([...chunks, ...(rep ? [rep] : [])])];
+    if (!candidates.length) return { status: "nothing", deleted: 0 };
+    keep = await ops.stillUsedElsewhere(candidates);
+  } catch {
+    log({ event: "embedding_cache.purge_aborted", reason: "lookup_failed" });
+    return { status: "aborted", deleted: 0 };
+  }
+  const purge = candidates.filter((h) => !keep.has(h));
+  if (!purge.length) return { status: "nothing", deleted: 0 };
+  const deleted = await ops.deleteHashes(purge);
+  log({ event: "embedding_cache.purged", candidates: candidates.length, kept: candidates.length - purge.length, deleted });
+  return { status: "purged", deleted };
+}
+
 /** In-memory store (tests). */
 export function memoryStore(): EmbeddingStore & { size(): number } {
   const m = new Map<string, number[]>();

@@ -62,7 +62,8 @@ export async function deleteProject(formData: FormData) {
     const { purgeEmbeddingCacheForDocument } = await import("@/lib/rag/embedding-store");
     for (const d of docs) {
       await removeDerivedAssets(user.id, parsed.data.id, d.id);
-      await purgeEmbeddingCacheForDocument(user.id, d.id).catch(() => {});
+      // The whole project is being deleted: hashes shared only among its documents are purged too.
+      await purgeEmbeddingCacheForDocument(user.id, d.id, docs.map((x) => x.id)).catch(() => {});
     }
     const { error: docError } = await supabase.from("documents").delete().eq("project_id", parsed.data.id);
     if (docError) throw new Error("Could not delete project documents");

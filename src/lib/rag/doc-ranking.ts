@@ -12,13 +12,23 @@ const minmax = (xs: number[]) => {
   return (x: number) => (hi > lo ? (x - lo) / (hi - lo) : 0);
 };
 
-/** final = norm(chunk score) + β · norm(document score). Scores of both are normalised per query. */
+/** Distinct candidate documents that have no document score (the prior must not be applied then). */
+export function unscoredDocuments<T>(candidates: Scored<T>[], docScores: Map<string, number>): Set<string> {
+  return new Set(candidates.map((c) => c.doc).filter((d) => !docScores.has(d)));
+}
+
+/**
+ * final = norm(chunk score) + β · norm(document score). Scores of both are normalised per query.
+ * Requires FULL coverage: if any candidate's document has no score, the input order is returned
+ * unchanged — a paper without a document vector is never given an artificial (lowest) score.
+ */
 export function rankWithDocumentPrior<T>(candidates: Scored<T>[], docScores: Map<string, number>, beta = 2): Scored<T>[] {
   if (!candidates.length) return [];
+  if (unscoredDocuments(candidates, docScores).size) return [...candidates];
   const nc = minmax(candidates.map((c) => c.score));
   const nd = minmax([...docScores.values()]);
   return candidates
-    .map((c) => ({ c, s: nc(c.score) + beta * nd(docScores.get(c.doc) ?? Math.min(...docScores.values())) }))
+    .map((c) => ({ c, s: nc(c.score) + beta * nd(docScores.get(c.doc)!) }))
     .sort((a, b) => b.s - a.s)
     .map((x) => x.c);
 }

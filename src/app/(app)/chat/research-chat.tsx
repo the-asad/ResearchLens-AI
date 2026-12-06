@@ -251,6 +251,8 @@ function AnswerText({ text, onCite }: { text: string; onCite: (id: string) => vo
 type Debug = Extract<AskResponse, { ok: true }>["result"]["debug"];
 
 function DebugPanel({ debug }: { debug: Debug }) {
+  // Production ranking is dense-first (Milestone 4); an RRF score only exists on the lexical fallback path.
+  const lexicalFallback = debug.ranking === "lexical-fallback";
   return (
     <details className="mt-5 rounded-lg border border-dashed border-border-strong px-3 py-2 text-[12px]">
       <summary className="cursor-pointer font-medium text-muted">Why this answer? (retrieval details)</summary>
@@ -277,6 +279,7 @@ function DebugPanel({ debug }: { debug: Debug }) {
           <p>
             query type={debug.queryAnalysis.kind}
             {debug.ranking ? ` · ranking=${debug.ranking} (documents scored ${debug.documentsScored ?? 0})` : ""}
+            {debug.documentPrior && debug.documentPrior !== "applied" ? ` · document prior: ${debug.documentPrior}${debug.documentsUnscored ? ` (${debug.documentsUnscored} paper(s) without a document vector)` : ""}` : ""}
             {debug.queryAnalysis.multiPaper ? ` · cross-paper (evidence from ${debug.queryAnalysis.evidenceDocuments ?? "?"} paper(s))` : ""}
           </p>
         )}
@@ -285,14 +288,14 @@ function DebugPanel({ debug }: { debug: Debug }) {
           <table className="w-full text-left">
             <thead>
               <tr className="text-subtle">
-                <th className="pr-3">fused</th><th className="pr-3">rrf</th><th className="pr-3">dense</th><th className="pr-3">lexical</th><th className="pr-3">grade</th><th className="pr-3">page</th><th>section</th>
+                <th className="pr-3">rank</th>{lexicalFallback && <th className="pr-3">rrf</th>}<th className="pr-3">dense</th><th className="pr-3">lexical</th><th className="pr-3">grade</th><th className="pr-3">page</th><th>section</th>
               </tr>
             </thead>
             <tbody>
               {debug.fused.slice(0, 20).map((f) => (
                 <tr key={f.chunkId} className={debug.final.some((x) => x.chunkId === f.chunkId) ? "text-foreground" : ""}>
                   <td className="pr-3">{f.fusedRank}</td>
-                  <td className="pr-3">{f.rrf}</td>
+                  {lexicalFallback && <td className="pr-3">{f.rrf}</td>}
                   <td className="pr-3">{f.denseRank ? `#${f.denseRank} (${debug.dense.find((d) => d.chunkId === f.chunkId)?.similarity})` : "—"}</td>
                   <td className="pr-3">{f.lexicalRank ? `#${f.lexicalRank}` : "—"}</td>
                   <td className="pr-3">{f.grade ?? "—"}</td>

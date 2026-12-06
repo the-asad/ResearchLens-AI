@@ -25,4 +25,13 @@ Scaling (fixed BERT set, MRR): 1 paper 0.806 → 13 papers **0.806** with the pr
 
 **Trade-offs.** −0.006…−0.023 R@10 at 13 papers; the prior can hurt when a question's evidence sits in a paper other than the one it names (W03). Gains are concentrated in factual/paraphrase/adversarial questions; identifier/numeric/methodology are unchanged.
 
+**Coverage rule (Milestone 4 review, 2026-12-06).** The prior is applied only with *full coverage*: every
+paper among the dense candidates must have a document vector from the query's embedding model and the
+current representation version (`docrep-title-abstract-v1`). Otherwise the dense order is used unchanged
+and the trace reports `documentPrior = incomplete-coverage` (also `single-document`, `unavailable`,
+`error`). Before this rule, a paper indexed before Milestone 4 (no vector yet) was implicitly given the
+lowest document score and could be buried in mixed workspaces. Missing vectors are never generated at query
+time; reprocessing a paper adds its vector. On the benchmark every paper has a vector, so the measured
+results are unchanged.
+
 **Reconsider when** a larger benchmark shows the R@10 cost matters, or a passage-level reranker makes the prior redundant.

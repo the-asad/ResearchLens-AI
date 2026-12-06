@@ -13,7 +13,8 @@ import { toPgVector, type EmbeddingProvider } from "./embeddings";
 import { dedupeCandidates, reciprocalRankFusion } from "./retrieval";
 import { assessCrossPaperSufficiency, assessSufficiency, selectEvidence, selectEvidenceDiverse } from "./sufficiency";
 import { analyzeQuery } from "./query-features";
-import { capPerDocument, rankWithDocumentPrior } from "./doc-ranking";
+import { capPerDocument, rankWithDocumentPrior, unscoredDocuments } from "./doc-ranking";
+import { DOC_REP_VERSION } from "./doc-representation";
 import { validateCitations, validateSentences, type CitedSentence, type ValidatedCitation } from "./citations";
 import type { Candidate, EvidencePassageOut, RetrievalStore, ScopedDocument, Sufficiency } from "./types";
 import { createLruCache, normalizeQuery, scopedKey } from "./cache";
@@ -67,6 +68,9 @@ export type AskInput = {
   skipGeneration?: boolean;
 };
 
+/** applied · single-document (≤1 scored paper, nothing to discriminate) · incomplete-coverage (a candidate paper has no valid vector) · unavailable (no scoring) · error (scoring failed). */
+export type DocumentPriorStatus = "applied" | "single-document" | "incomplete-coverage" | "unavailable" | "error";
+
 export type DebugTrace = {
   query: string;
   projectId: string;
@@ -83,6 +87,10 @@ export type DebugTrace = {
   /** Which ranking path ran (ADR 0011/0012). */
   ranking?: "dense" | "dense+doc-prior" | "dense+doc-cap" | "lexical-fallback";
   documentsScored?: number;
+  /** Candidate papers without a valid document vector (the prior is then skipped). */
+  documentsUnscored?: number;
+  /** Why the document prior did or did not run (single-paper path only). */
+  documentPrior?: DocumentPriorStatus;
   final: { evidenceId: string; chunkId: string; role: string; grade?: number; pages: string; section: string | null }[];
   invalidCitations: string[];
   /** What the generator returned before validation (no text): helps diagnose false abstentions. */
@@ -220,19 +228,33 @@ export async function ask(
       ordered = capPerDocument(scored, RETRIEVAL.MULTI_PAPER_DOC_CAP, 10).map((x) => x.item);
       debug.ranking = "dense+doc-cap";
     } else {
+      // Document prior (ADR 0011). Only vectors from the query's embedding model AND the current
+      // document-representation version count. The prior is applied only with full coverage: every
+      // paper among the candidates must have a valid score — otherwise plain dense order, unchanged.
+      // Missing document vectors are never generated at query time.
       let docScores = new Map<string, number>();
+      let priorStatus: DocumentPriorStatus = "unavailable";
       if (deps.store.documentScores && queryVector) {
         try {
           const rows = await time("doc_scores_ms", () => deps.store.documentScores!({ embedding: queryVector!, projectId: input.projectId, model: deps.embedder.model, documentIds }));
-          docScores = new Map(rows.filter((r) => authorised.has(r.document_id)).map((r) => [r.document_id, r.similarity]));
+          docScores = new Map(
+            rows.filter((r) => authorised.has(r.document_id) && r.model === deps.embedder.model && r.rep_version === DOC_REP_VERSION).map((r) => [r.document_id, r.similarity]),
+          );
+          priorStatus = "incomplete-coverage";
         } catch {
           docScores = new Map(); // degrade to plain dense ranking, never fail the question
+          priorStatus = "error";
         }
       }
-      // The prior needs at least two scored documents to discriminate; otherwise plain dense order.
-      ordered = docScores.size >= 2 ? rankWithDocumentPrior(scored, docScores, RETRIEVAL.DOC_PRIOR_BETA).map((x) => x.item) : scored.map((x) => x.item);
-      debug.ranking = docScores.size >= 2 ? "dense+doc-prior" : "dense";
+      const unscored = unscoredDocuments(scored, docScores);
+      const usePrior = priorStatus !== "error" && docScores.size >= 2 && unscored.size === 0;
+      if (usePrior) priorStatus = "applied";
+      else if (priorStatus === "incomplete-coverage" && unscored.size === 0) priorStatus = "single-document";
+      ordered = usePrior ? rankWithDocumentPrior(scored, docScores, RETRIEVAL.DOC_PRIOR_BETA).map((x) => x.item) : scored.map((x) => x.item);
+      debug.ranking = usePrior ? "dense+doc-prior" : "dense";
       debug.documentsScored = docScores.size;
+      debug.documentPrior = priorStatus;
+      if (unscored.size) debug.documentsUnscored = unscored.size;
     }
   } else {
     ordered = reciprocalRankFusion([], lexicalHits);

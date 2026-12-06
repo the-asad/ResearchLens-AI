@@ -104,7 +104,7 @@ describe("secret handling", () => {
 
   it("the embedding cache store filters every read/write/delete by the owner scope and never stores text", () => {
     const src = read(path.join(root, "src/lib/rag/embedding-store.ts"));
-    const tableOps = src.match(/\.from\("(embedding_cache|document_chunks)"\)/g)?.length ?? 0;
+    const tableOps = src.match(/\.from\("(embedding_cache|document_chunks|documents)"\)/g)?.length ?? 0;
     const ownerFilters = (src.match(/\.eq\("owner_id", (scope|ownerId)\)/g)?.length ?? 0) + (src.match(/owner_id: scope/g)?.length ?? 0);
     expect(ownerFilters).toBeGreaterThanOrEqual(tableOps);
     expect(src).not.toMatch(/content:\s|\btext:\s/); // rows carry hashes + vectors only

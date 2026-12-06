@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cacheKey, clearL1, contentHash, memoryStore, withEmbeddingCache, type EmbeddingSpec, type EmbeddingStore } from "@/lib/rag/embedding-cache";
+import { cacheKey, clearL1, contentHash, memoryStore, purgeCacheEntries, withEmbeddingCache, type CachePurgeOps, type EmbeddingSpec, type EmbeddingStore } from "@/lib/rag/embedding-cache";
 import type { EmbeddingProvider } from "@/lib/rag/embeddings";
 
 const base: EmbeddingSpec = { provider: "gemini", model: "gemini-embedding-2", dimensions: 3, taskType: "RETRIEVAL_DOCUMENT", modality: "text", configVersion: "v1" };
@@ -89,5 +89,47 @@ describe("withEmbeddingCache", () => {
     expect(await c2.embedDocuments(["yy"])).toEqual([[2, 1, 0]]);
     expect(p2.embedDocuments).toHaveBeenCalledTimes(1);
     expect(c2.stats.storeErrors).toBe(1);
+  });
+});
+
+describe("purgeCacheEntries (document deletion)", () => {
+  const ops = (over: Partial<CachePurgeOps> = {}) => {
+    const deleted: string[][] = [];
+    const o: CachePurgeOps = {
+      chunkHashes: async () => ["h1", "h2", "shared"],
+      docRepHash: async () => "rep",
+      stillUsedElsewhere: async () => new Set(["shared"]),
+      deleteHashes: async (h) => (deleted.push(h), h.length),
+      ...over,
+    };
+    return { o, deleted };
+  };
+  it("deletes chunk vectors AND the document-representation vector, keeping hashes another document still uses", async () => {
+    const { o, deleted } = ops();
+    expect(await purgeCacheEntries(o)).toEqual({ status: "purged", deleted: 3 });
+    expect(deleted).toEqual([["h1", "h2", "rep"]]);
+  });
+  it("keeps the document-representation vector when another document of the owner has the same representation", async () => {
+    const { o, deleted } = ops({ stillUsedElsewhere: async () => new Set(["rep"]) });
+    await purgeCacheEntries(o);
+    expect(deleted[0]).not.toContain("rep");
+  });
+  it("documents without a recorded representation fingerprint still purge their chunk vectors", async () => {
+    const { o, deleted } = ops({ docRepHash: async () => null, stillUsedElsewhere: async () => new Set() });
+    await purgeCacheEntries(o);
+    expect(deleted).toEqual([["h1", "h2", "shared"]]);
+  });
+  it.each(["chunkHashes", "docRepHash", "stillUsedElsewhere"] as const)("fails closed: if %s fails, nothing is deleted and only safe metadata is logged", async (failing) => {
+    const { o, deleted } = ops({ [failing]: async () => { throw new Error("db down: secret detail"); } });
+    const logs: Record<string, unknown>[] = [];
+    expect(await purgeCacheEntries(o, (e) => logs.push(e))).toEqual({ status: "aborted", deleted: 0 });
+    expect(deleted).toEqual([]);
+    expect(JSON.stringify(logs)).not.toMatch(/secret detail|h1|rep/);
+    expect(logs).toEqual([{ event: "embedding_cache.purge_aborted", reason: "lookup_failed" }]);
+  });
+  it("nothing to purge when every hash is still used elsewhere", async () => {
+    const { o, deleted } = ops({ stillUsedElsewhere: async (h) => new Set(h) });
+    expect(await purgeCacheEntries(o)).toEqual({ status: "nothing", deleted: 0 });
+    expect(deleted).toEqual([]);
   });
 });
