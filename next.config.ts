@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // The development badge sat on top of the account initial in the sidebar.
+  devIndicators: { position: "bottom-right" },
   turbopack: {
     rules: {
       "*.css": {

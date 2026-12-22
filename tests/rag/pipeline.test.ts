@@ -110,6 +110,33 @@ describe("ask() grounding behaviour", () => {
     expect(r.evidence.length).toBeGreaterThan(0);
   });
 
+  it("provider outage during grading: generation is skipped and the evidence is returned (no second deadline)", async () => {
+    const { AiUnavailableError } = await import("@/lib/ai/errors");
+    const generate = vi.fn<GenerateFn>();
+    const rerank: RerankFn = async () => {
+      throw new AiUnavailableError([{ provider: "gemini", model: "p", errorKind: "transient" }, { provider: "groq", model: "g", errorKind: "quota" }]);
+    };
+    const r = await ask({ store: fakeStore(), embedder, rerank, generate }, { query: "How many heads?", projectId: PROJECT });
+    expect(generate).not.toHaveBeenCalled();
+    expect(r.status).toBe("unavailable");
+    expect(r.evidence.length).toBeGreaterThan(0);
+    expect(r.citations).toEqual([]);
+    expect(r.debug.providerOutage).toBe(true);
+  });
+  it("a grader whose output was rejected (not an outage) still lets generation try", async () => {
+    const { AiUnavailableError } = await import("@/lib/ai/errors");
+    const generate = vi.fn<GenerateFn>(async () => ({ answer: "x", answerable: false, meta }));
+    const rerank: RerankFn = async () => {
+      throw new AiUnavailableError([{ provider: "gemini", model: "p", errorKind: "invalid_request" }]);
+    };
+    await ask({ store: fakeStore(), embedder, rerank, generate }, { query: "How many heads?", projectId: PROJECT });
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+  it("a stage that joined an identical in-flight request is not counted as a new LLM request", async () => {
+    const rerank: RerankFn = async (_q, cands) => ({ grades: Object.fromEntries(cands.map((c) => [c.id, 3])), meta: { ...meta, attempts: ["m:ok"], shared: true } });
+    const r = await ask({ store: fakeStore(), embedder, rerank, generate: undefined }, { query: "How many heads?", projectId: PROJECT, skipGeneration: true });
+    expect(r.debug.usage).toMatchObject({ llmRequests: 0, llmShared: 1 });
+  });
   it("reranker outage falls back to fusion order and is labelled in the trace", async () => {
     const rerank: RerankFn = async () => Promise.reject(new Error("down"));
     const r = await ask({ store: fakeStore(), embedder, rerank }, { query: "heads", projectId: PROJECT, skipGeneration: true });

@@ -1,40 +1,70 @@
 @import "tailwindcss";
 
-/* ResearchLens design tokens — light mode first, restrained indigo accent. */
+/*
+ * ResearchLens design tokens (DESIGN.md). Ivory desk, white paper, stone and kraft for structure.
+ * Espresso = an action. Copper = the thread: whatever leads from a statement to its page. Yellow = a marked
+ * sentence. Green, ochre and crimson = outcomes only.
+ */
 :root {
-  --background: #fafafb;
-  --surface: #ffffff;
-  --surface-muted: #f4f4f7;
-  --foreground: #16161d;
-  --muted: #5d5e6c;
-  --subtle: #8a8b99;
-  --border: #e4e4ea;
-  --border-strong: #d2d2db;
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-soft: #eef0ff;
+  --background: #f8f6f1;
+  --surface: #fffefc;
+  --surface-muted: #f1ede5;
+  --faded: #e8decd;
+  --walnut: #54443a;
+  --chalk: #f6efe4;
+  --foreground: #211a16;
+  --muted: #574b42;
+  --subtle: #655a50;
+  --border: #e4dccf;
+  --border-strong: #87796b;
+  --action: #2c231d;
+  --action-hover: #4a3a30;
+  --accent: #9c4a26;
+  --accent-hover: #7c3819;
+  --accent-ink: #7c3819;
+  --accent-soft: #f5e0d2;
   --accent-foreground: #ffffff;
-  --success: #15803d;
-  --success-soft: #ecfdf3;
-  --warning: #b45309;
-  --warning-soft: #fffaeb;
-  --danger: #b91c1c;
-  --danger-soft: #fef2f2;
+  --marker: #ffe08a;
+  --pen: #4b433d;
+  --success: #1f6b3c;
+  --success-soft: #e2edda;
+  --warning: #735000;
+  --warning-soft: #f7e8bd;
+  --danger: #a3172f;
+  --danger-soft: #f9dfe0;
+  /* One recipe for every button, signed in or not (button.tsx, home.css). */
+  --btn-action: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 1px 2px rgb(44 35 29 / 0.4), 0 12px 18px -10px rgb(44 35 29 / 0.6);
+  --btn-raised: inset 0 1px 0 #fff, 0 0 0 1px rgb(84 62 40 / 0.16), 0 1px 2px rgb(84 62 40 / 0.12), 0 10px 14px -9px rgb(84 62 40 / 0.35);
+  --btn-raised-hover: inset 0 1px 0 #fff, 0 0 0 1px rgb(84 62 40 / 0.4), 0 2px 3px rgb(84 62 40 / 0.12), 0 14px 18px -10px rgb(84 62 40 / 0.4);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-across: cubic-bezier(0.77, 0, 0.175, 1);
+  /* Motion: a control answers, a panel changes, a thread is drawn. */
+  --t-control: 160ms;
+  --t-panel: 240ms;
+  --t-thread: 360ms;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
   --color-surface-muted: var(--surface-muted);
+  --color-faded: var(--faded);
+  --color-walnut: var(--walnut);
+  --color-chalk: var(--chalk);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-subtle: var(--subtle);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
   --color-accent-foreground: var(--accent-foreground);
+  --color-marker: var(--marker);
+  --color-pen: var(--pen);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
@@ -43,7 +73,14 @@
   --color-danger-soft: var(--danger-soft);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --shadow-card: 0 1px 2px rgb(16 16 29 / 0.04), 0 1px 3px rgb(16 16 29 / 0.04);
+  --font-serif: var(--font-news), Georgia, serif;
+  --font-paper: var(--font-stix), "Times New Roman", serif;
+  --font-script: var(--font-hand), cursive;
+  --shadow-action: var(--btn-action);
+  --shadow-raised: var(--btn-raised);
+  --shadow-raised-hover: var(--btn-raised-hover);
+  --shadow-card: 0 1px 1px rgb(52 34 22 / 0.05), 0 14px 28px -22px rgb(52 34 22 / 0.4);
+  --shadow-paper: 0 1px 1px rgb(52 34 22 / 0.1), 0 20px 36px -22px rgb(52 34 22 / 0.45);
 }
 
 body {
@@ -53,7 +90,50 @@ body {
   font-feature-settings: "cv11", "ss01";
 }
 
+::selection {
+  background: var(--marker);
+  color: var(--foreground);
+}
+
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+@layer components {
+  .skip-link { position: fixed; left: 16px; top: 12px; z-index: 60; padding: 12px 18px; border-radius: 8px; background: var(--foreground); color: #fff; transform: translateY(-80px); opacity: 0; }
+  .skip-link:focus { transform: none; opacity: 1; }
+
+  /* A sheet of paper. Anything quoted from a source sits on one, in the paper typeface. */
+  .paper { background: var(--surface); box-shadow: var(--shadow-paper); }
+  .hl { color: inherit; background: linear-gradient(var(--marker), var(--marker)) 0 62% / 100% 84% no-repeat; padding: 0 0.12em; margin: 0 -0.12em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+  /* Evidence id (E1, E2…): the one mark that always means "this leads to a page". */
+  .eid { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 24px; padding: 0 7px; border-radius: 5px; background: var(--accent-soft); color: var(--accent-ink); font: 600 13px/1 var(--font-geist-sans), sans-serif; vertical-align: 0.1em; transition: background-color 160ms, color 160ms, transform 120ms var(--ease-out); }
+  button.eid { cursor: pointer; }
+  button.eid:active { transform: scale(0.96); }
+  .eid[data-on="true"] { background: var(--accent); color: #fff; }
+  @media (hover: hover) and (pointer: fine) { button.eid:hover { background: var(--accent); color: #fff; } }
+
+  /* Warm glass: only for what floats over paper. Never inside another glass panel. */
+  .glass-warm { background: rgb(255 253 248 / 0.78); border: 1px solid rgb(255 255 255 / 0.85); box-shadow: 0 0 0 1px rgb(52 34 22 / 0.08), 0 24px 44px -26px rgb(52 34 22 / 0.5); backdrop-filter: blur(14px) saturate(1.25); }
+
+  /* A project is a folder: faded brown card with a tab. */
+  .folder { position: relative; margin-top: 18px; border-radius: 0 12px 12px 12px; background: var(--faded); box-shadow: var(--shadow-card); }
+  .folder::before { content: ""; position: absolute; left: 0; bottom: calc(100% - 1px); width: 128px; height: 18px; background: inherit; clip-path: path("M0 18V8a8 8 0 0 1 8-8h88c6 0 9 3 12 7l8 11z"); }
+
+  .page-title { font-family: var(--font-serif); font-weight: 400; font-size: clamp(2rem, 1.6rem + 1.4vw, 2.6rem); line-height: 1.1; letter-spacing: -0.02em; text-wrap: balance; }
+  .section-title { font-family: var(--font-serif); font-weight: 400; font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.012em; }
+
+  .select-arrow { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23574b42' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 16px; }
+
+  details > summary { list-style: none; cursor: pointer; }
+  details > summary::-webkit-details-marker { display: none; }
+}
+
+@layer base { p, li, dd { text-wrap: pretty; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
+}
+@media (prefers-reduced-transparency: reduce) { .glass-warm { background: var(--surface); backdrop-filter: none; } }

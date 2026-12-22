@@ -1,5 +1,5 @@
 /** Route classification shared by the proxy and tests. */
-export const PROTECTED_PREFIXES = ["/dashboard", "/documents", "/projects", "/chat", "/settings"] as const;
+export const PROTECTED_PREFIXES = ["/dashboard", "/documents", "/projects", "/chat", "/verify", "/settings"] as const;
 export const AUTH_PATHS = ["/login", "/signup"] as const;
 
 export function isProtectedPath(pathname: string) {

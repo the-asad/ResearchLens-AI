@@ -25,11 +25,11 @@ describe("Gemini embedding provider", () => {
     await expect(p.embedQuery("q")).rejects.toMatchObject({ kind: "invalid_response" });
   });
 
-  it("L: retries transient failures (429/503) then succeeds", async () => {
+  it("L: ingestion retries transient failures (429/503) patiently, then succeeds", async () => {
     let calls = 0;
     const fetchImpl = (async () => (++calls < 3 ? new Response("{}", { status: 503 }) : okResponse(1))) as unknown as typeof fetch;
-    const p = createGeminiEmbeddingProvider("k", { fetchImpl, retry: noSleep });
-    expect(await p.embedQuery("q")).toHaveLength(768);
+    const p = createGeminiEmbeddingProvider("k", { fetchImpl, retry: noSleep, pacer: async () => {} });
+    expect(await p.embedDocuments(["d"])).toHaveLength(1);
     expect(calls).toBe(3);
   });
 
@@ -88,8 +88,51 @@ describe("free-tier pacing", () => {
         ? new Response(JSON.stringify({ error: { details: [{ retryDelay: "15s" }] } }), { status: 429 })
         : okResponse(1)) as unknown as typeof fetch;
     const p = createGeminiEmbeddingProvider("k", { fetchImpl, pacer: async () => {}, retry: { sleep: async (ms) => void sleeps.push(ms), baseDelayMs: 1 } });
-    await p.embedQuery("q");
+    await p.embedDocuments(["d"]);
     expect(sleeps[0]).toBe(15_000);
+  });
+});
+
+describe("interactive query embedding is latency-bounded (M5B)", () => {
+  const hanging = (calls: { n: number }) =>
+    (async (_u: unknown, init?: RequestInit) => {
+      calls.n++;
+      return new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
+    }) as unknown as typeof fetch;
+
+  it("one quick retry for a fast transient (503), then gives up", async () => {
+    let calls = 0;
+    const fetchImpl = (async () => (++calls, new Response("{}", { status: 503 }))) as unknown as typeof fetch;
+    const p = createGeminiEmbeddingProvider("k", { fetchImpl, retry: noSleep, pacer: async () => {} });
+    await expect(p.embedQuery("q")).rejects.toMatchObject({ kind: "transient" });
+    expect(calls).toBe(2);
+  });
+
+  it("does not wait out a long retry hint on the interactive path", async () => {
+    const sleeps: number[] = [];
+    let calls = 0;
+    const fetchImpl = (async () => (++calls, new Response(JSON.stringify({ error: { details: [{ retryDelay: "15s" }] } }), { status: 429 }))) as unknown as typeof fetch;
+    const p = createGeminiEmbeddingProvider("k", { fetchImpl, pacer: async () => {}, retry: { sleep: async (ms) => void sleeps.push(ms), baseDelayMs: 1 } });
+    await expect(p.embedQuery("q")).rejects.toBeInstanceOf(EmbeddingError);
+    expect(calls).toBe(1);
+    expect(sleeps).toEqual([]);
+  });
+
+  it("a hung endpoint fails once after the 10 s query timeout, without retrying", async () => {
+    vi.useFakeTimers();
+    try {
+      const calls = { n: 0 };
+      const p = createGeminiEmbeddingProvider("k", { fetchImpl: hanging(calls), retry: noSleep, pacer: async () => {} });
+      const t0 = Date.now();
+      const r = p.embedQuery("q").then(() => "ok", (e: EmbeddingError) => e);
+      await vi.runAllTimersAsync();
+      const e = (await r) as EmbeddingError;
+      expect(e.timedOut).toBe(true);
+      expect(calls.n).toBe(1);
+      expect(Date.now() - t0).toBe(10_000);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

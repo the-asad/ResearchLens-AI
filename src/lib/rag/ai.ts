@@ -13,6 +13,7 @@ function stageMeta(m: GenerationMetadata): StageMeta {
     fallbackUsed: m.fallbackUsed,
     latencyMs: m.latencyMs,
     attempts: m.attempts.map((a) => `${a.model}:${a.status}${a.errorKind ? `(${a.errorKind})` : ""}`),
+    ...(m.singleFlight === "joined" ? { shared: true } : {}),
   };
 }
 

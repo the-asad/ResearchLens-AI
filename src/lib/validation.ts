@@ -49,6 +49,12 @@ export const uploadRequestSchema = z.discriminatedUnion("kind", [
 
 export const idParamSchema = z.object({ id: uuid });
 
+export const verifyClaimSchema = z.object({
+  projectId: uuid,
+  documentIds: z.array(uuid).max(50).optional(),
+  claim: z.string().trim().min(8, "Write the claim as a full statement.").max(600, "Keep claims under 600 characters."),
+});
+
 export const askSchema = z.object({
   projectId: uuid,
   documentIds: z.array(uuid).max(50).optional(),

@@ -15,6 +15,7 @@ const eslintConfig = defineConfig([
     // Third-party / generated content that is not our source.
     "services/**/.venv/**",
     "eval/cache/**",
+    ".claude/**",
   ]),
 ]);
 

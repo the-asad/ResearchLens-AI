@@ -8,7 +8,9 @@ import { idParamSchema, projectSchema, uploadRequestSchema } from "@/lib/validat
 import { hasPdfExtension, sanitizeDisplayFilename } from "@/lib/pdf";
 import { bucketFor, removeDerivedAssets, setDocumentStatus, verifyUploadedObject } from "@/lib/documents";
 import { askForUser, processDocumentForUser } from "@/lib/rag/server";
-import { askSchema } from "@/lib/validation";
+import { askSchema, verifyClaimSchema } from "@/lib/validation";
+import { verifyClaimForUser } from "@/lib/verify/server";
+import type { VerifyClaimView } from "@/lib/claims/product";
 import type { AskResult } from "@/lib/rag/pipeline";
 
 export type ActionState = { ok: boolean; message?: string; fieldErrors?: Record<string, string[] | undefined> };
@@ -276,5 +278,29 @@ export async function askResearchQuestion(input: { projectId: string; documentId
   } catch (err) {
     console.warn(JSON.stringify({ event: "rag.ask_failed", error: (err as Error)?.name }));
     return { ok: false, message: "The research engine is temporarily unavailable. Please try again." };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Verify Claim (Milestone 5E)
+// ---------------------------------------------------------------------------
+
+export type VerifyClaimResponse = { ok: true; view: VerifyClaimView } | { ok: false; message: string };
+
+export async function verifyClaimAction(input: { projectId: string; documentIds?: string[]; claim: string }): Promise<VerifyClaimResponse> {
+  const user = await requireUser();
+  const parsed = verifyClaimSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid claim." };
+  try {
+    const view = await verifyClaimForUser(user.id, {
+      claim: parsed.data.claim,
+      projectId: parsed.data.projectId,
+      documentIds: parsed.data.documentIds?.length ? parsed.data.documentIds : null,
+    });
+    return { ok: true, view };
+  } catch (err) {
+    // Operational metadata only — never claim text, evidence or secrets.
+    console.warn(JSON.stringify({ event: "verify.failed", error: (err as Error)?.name }));
+    return { ok: false, message: "Claim verification is temporarily unavailable. Nothing was concluded — please try again." };
   }
 }

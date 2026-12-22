@@ -116,7 +116,7 @@ export function validateSentences(
 }
 
 /** "1,800" → "1800", unicode minus → "-". Applied to both answer numbers and evidence text. */
-function normaliseNumbers(s: string) {
+export function normaliseNumbers(s: string) {
   return s.replace(/(\d),(?=\d{3}\b)/g, "$1").replace(/[\u2212\u2013]/g, "-");
 }
 

@@ -24,6 +24,8 @@ export class EmbeddingError extends Error {
     readonly kind: "invalid_input" | "transient" | "quota" | "auth" | "invalid_response" | "unconfigured",
     /** Provider-supplied wait hint (e.g. Gemini RetryInfo.retryDelay). */
     readonly retryAfterMs?: number,
+    /** The request hit its timeout (as opposed to an HTTP error). */
+    readonly timedOut = false,
   ) {
     super(message);
     this.name = "EmbeddingError";
@@ -51,7 +53,15 @@ export function createPacer(perMinute: number, now = () => Date.now(), sleep: (m
   };
 }
 
-type RetryOptions = { retries?: number; baseDelayMs?: number; sleep?: (ms: number) => Promise<void> };
+type RetryOptions = {
+  retries?: number;
+  baseDelayMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+  /** Retry after a timeout? Interactive queries do not: a hung endpoint should fail over fast. */
+  retryTimeouts?: boolean;
+  /** Ignore provider wait hints longer than this (interactive queries wait briefly or not at all). */
+  maxRetryAfterMs?: number;
+};
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** Longest provider-requested wait honoured per retry. */
 const MAX_RETRY_AFTER_MS = 65_000;
@@ -67,7 +77,10 @@ export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions = {}
     } catch (err) {
       const transient = err instanceof EmbeddingError && err.kind === "transient";
       if (!transient || attempt >= retries) throw err;
-      const hinted = err.retryAfterMs !== undefined && err.retryAfterMs <= MAX_RETRY_AFTER_MS ? err.retryAfterMs : 0;
+      if (err.timedOut && opts.retryTimeouts === false) throw err;
+      const maxHint = opts.maxRetryAfterMs ?? MAX_RETRY_AFTER_MS;
+      if (err.retryAfterMs !== undefined && err.retryAfterMs > maxHint && opts.maxRetryAfterMs !== undefined) throw err;
+      const hinted = err.retryAfterMs !== undefined && err.retryAfterMs <= maxHint ? err.retryAfterMs : 0;
       await sleep(Math.max(base * 2 ** attempt + Math.floor(Math.random() * 250), hinted));
     }
   }
@@ -116,9 +129,16 @@ export function createGeminiEmbeddingProvider(
   const doFetch = opts.fetchImpl ?? fetch;
   const pace = opts.pacer ?? createPacer(opts.perMinute ?? EMBEDDING.PER_MINUTE);
 
-  async function call(texts: string[], taskType: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY") {
+  async function call(texts: string[], taskType: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY", timeoutMs: number) {
     await pace(texts.length);
     let res: Response;
+    // setTimeout-based (not AbortSignal.timeout) so the bound is testable with fake timers.
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
     try {
       res = await doFetch(`${GEMINI_BASE}/${model}:batchEmbedContents`, {
         method: "POST",
@@ -132,10 +152,12 @@ export function createGeminiEmbeddingProvider(
           })),
         }),
         cache: "no-store",
-        signal: AbortSignal.timeout(60_000),
+        signal: controller.signal,
       });
     } catch (err) {
-      throw new EmbeddingError(`Embedding network error: ${(err as Error).name}`, "transient");
+      throw new EmbeddingError(timedOut ? "Embedding request timed out" : `Embedding network error: ${(err as Error).name}`, "transient", undefined, timedOut);
+    } finally {
+      clearTimeout(timer);
     }
     if (!res.ok) {
       const body = (await res.json().catch(() => ({}))) as { error?: { details?: { retryDelay?: string }[] } };
@@ -163,13 +185,21 @@ export function createGeminiEmbeddingProvider(
       for (let i = 0; i < texts.length; i += batchSize) {
         const batch = texts.slice(i, i + batchSize);
         // Ingestion is not latency-sensitive: ride out free-tier slowdowns rather than fail a paper.
-        out.push(...(await withRetry(() => call(batch, "RETRIEVAL_DOCUMENT"), { retries: 10, ...opts.retry })));
+        out.push(...(await withRetry(() => call(batch, "RETRIEVAL_DOCUMENT", EMBEDDING.DOCUMENT_TIMEOUT_MS), { retries: 10, ...opts.retry })));
       }
       return out;
     },
     async embedQuery(text) {
       validateInputs([text], 4000);
-      const [v] = await withRetry(() => call([text], "RETRIEVAL_QUERY"), { retries: 2, ...opts.retry });
+      // Interactive path (M5B): bounded — one short timeout, no retry after a timeout, at most one quick
+      // retry for a fast transient (429/5xx) with a ≤ 2 s hint. If it still fails, retrieval falls back
+      // to lexical search and the question continues instead of stalling for minutes.
+      const [v] = await withRetry(() => call([text], "RETRIEVAL_QUERY", EMBEDDING.QUERY_TIMEOUT_MS), {
+        retries: 1,
+        retryTimeouts: false,
+        maxRetryAfterMs: 2_000,
+        ...opts.retry,
+      });
       return v;
     },
   };

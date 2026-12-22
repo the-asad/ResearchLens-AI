@@ -41,6 +41,8 @@ export type GenerationMetadata = {
   latencyMs: number;
   usage?: { inputTokens?: number; outputTokens?: number; totalTokens?: number };
   attempts: ProviderAttempt[];
+  /** Set when this caller joined an identical in-flight request instead of making its own. */
+  singleFlight?: "joined";
 };
 
 export type GenerationResult = { text: string; metadata: GenerationMetadata };

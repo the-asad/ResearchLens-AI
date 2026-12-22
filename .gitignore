@@ -50,6 +50,10 @@ supabase/.temp/
 
 # third-party papers used for local evaluation (do not commit)
 eval/papers/
+
+# second-annotator handoff package (contains PDF copies) and its PRIVATE id map — never commit
+eval/annotation-handoff/
+eval/annotation-private/
 eval/cache/
 services/docintel/.venv/
 services/docintel/__pycache__/
@@ -60,3 +64,23 @@ eval/scans/
 # runtime logs / local tooling
 *.log
 .claude/
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
+.playwright-mcp/
+.impeccable/
+skills-lock.json
+
+# PRIVATE: Claimcheck benchmark data, labels, annotation and per-claim results. Never commit to a public branch.
+eval/datasets/claimcheck-*
+eval/results/m5/
+scripts/claims/claimcheck-v1.*
+scripts/claims/build-claimcheck.mts
+scripts/claims/annotation-*.mts
+scripts/claims/stance/error-analysis.mts
+tests/claims/dataset.test.ts
+*annotator*.csv
+*idmap*.json
+
+# working material kept out of releases
+docs/submission/
+docs/design/
