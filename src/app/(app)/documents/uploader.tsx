@@ -15,9 +15,12 @@ const STAGE_LABEL: Record<UploadStage, string> = {
   processing: "Processing could not start",
 };
 
+/** The four steps this component really carries out, in order. Each is shown only while it runs or once it is over. */
+const TRACK = ["Prepare", "Upload", "Verify", "Read and index"];
+
 type Phase =
   | { kind: "idle" }
-  | { kind: "working"; step: string; filename: string }
+  | { kind: "working"; at: number; step: string; filename: string }
   | { kind: "done"; message: string }
   | { kind: "warning"; message: string } // stored + verified, but processing failed (retryable)
   | { kind: "error"; stage: UploadStage; message: string };
@@ -40,7 +43,7 @@ export function Uploader({ projectId }: { projectId: string }) {
 
     try {
       // Stage 1: register the document and obtain a signed upload URL.
-      setPhase({ kind: "working", step: "Preparing secure upload…", filename: file.name });
+      setPhase({ kind: "working", at: 0, step: "Preparing secure upload…", filename: file.name });
       let ticket: Awaited<ReturnType<typeof requestDocumentUpload>>;
       try {
         ticket = await requestDocumentUpload({ kind, projectId, filename: file.name, size: file.size, mimeType: file.type });
@@ -50,7 +53,7 @@ export function Uploader({ projectId }: { projectId: string }) {
       if (!ticket.ok) return fail("init", ticket.message);
 
       // Stage 2: browser → private storage (direct, via the signed URL).
-      setPhase({ kind: "working", step: `Uploading ${formatBytes(file.size)}…`, filename: file.name });
+      setPhase({ kind: "working", at: 1, step: `Uploading ${formatBytes(file.size)}…`, filename: file.name });
       let uploadError = false;
       try {
         const { error } = await createClient()
@@ -67,7 +70,7 @@ export function Uploader({ projectId }: { projectId: string }) {
       }
 
       // Stage 3: server-side verification (size + %PDF- signature) and status → uploaded.
-      setPhase({ kind: "working", step: kind === "note" ? "Verifying image…" : "Verifying PDF…", filename: file.name });
+      setPhase({ kind: "working", at: 2, step: kind === "note" ? "Verifying image…" : "Verifying PDF…", filename: file.name });
       let verified: Awaited<ReturnType<typeof finalizeDocumentUpload>>;
       try {
         verified = await finalizeDocumentUpload(ticket.documentId);
@@ -80,7 +83,7 @@ export function Uploader({ projectId }: { projectId: string }) {
 
       // Stage 4: ingestion. A failure here does NOT undo the upload — the paper is stored and
       // verified, and processing can be retried from the list.
-      setPhase({ kind: "working", step: kind === "note" ? "Queuing OCR analysis…" : "Extracting, chunking and embedding…", filename: file.name });
+      setPhase({ kind: "working", at: 3, step: kind === "note" ? "Queuing OCR analysis…" : "Extracting, chunking and embedding…", filename: file.name });
       let processed: Awaited<ReturnType<typeof processDocument>>;
       try {
         processed = await processDocument(ticket.documentId);
@@ -101,7 +104,7 @@ export function Uploader({ projectId }: { projectId: string }) {
 
   return (
     <div>
-      <div className="mb-3 inline-flex rounded-lg border border-border p-0.5 text-[13px]" role="group" aria-label="Upload type">
+      <div className="seg my-4" role="group" aria-label="What are you adding?">
         {(["paper", "note"] as const).map((k) => (
           <button
             key={k}
@@ -109,12 +112,12 @@ export function Uploader({ projectId }: { projectId: string }) {
             disabled={busy}
             aria-pressed={kind === k}
             onClick={() => setKind(k)}
-            className={cn("rounded-md px-3 py-1", kind === k ? "bg-accent-soft font-medium text-accent" : "text-muted hover:text-foreground")}
           >
-            {k === "paper" ? "Research paper (PDF)" : "Research note (photo / screenshot)"}
+            {k === "paper" ? "Paper (PDF)" : "Note (photo)"}
           </button>
         ))}
       </div>
+      {/* The file input is visually hidden, so the whole drop area shows its keyboard focus. */}
       <label
         onDragOver={(e) => {
           e.preventDefault();
@@ -128,9 +131,10 @@ export function Uploader({ projectId }: { projectId: string }) {
           if (f && !busy) void handleFile(f);
         }}
         className={cn(
-          "flex cursor-pointer flex-col items-center rounded-xl border border-dashed px-6 py-8 text-center transition-colors",
-          dragging ? "border-accent bg-accent-soft" : "border-border-strong bg-surface hover:border-accent/50",
-          busy && "pointer-events-none opacity-70",
+          "group/drop relative flex cursor-pointer items-center gap-5 rounded-2xl border-[1.5px] border-dashed px-5 py-6 transition-colors duration-[160ms]",
+          "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent",
+          dragging ? "border-accent bg-accent-soft" : "border-border-strong bg-background hover:border-foreground hover:bg-surface",
+          busy && "pointer-events-none",
         )}
       >
         <input
@@ -139,31 +143,40 @@ export function Uploader({ projectId }: { projectId: string }) {
           accept={kind === "paper" ? "application/pdf,.pdf" : "image/png,image/jpeg,image/webp"}
           className="sr-only"
           disabled={busy}
+          aria-describedby="upload-limits"
           onChange={(e) => {
             const f = e.target.files?.[0];
             if (f) void handleFile(f);
           }}
         />
-        {busy ? <Loader2 className="size-6 animate-spin text-accent" /> : <FileUp className="size-6 text-accent" />}
-        <p className="mt-3 text-sm font-medium">{busy ? phase.step : kind === "paper" ? "Drop a PDF here or click to browse" : "Drop a photo of your notes or a screenshot"}</p>
-        <p className="mt-1 text-[13px] text-subtle">
-          {busy ? phase.filename : kind === "paper" ? "PDF only · up to 50 MB · stored privately in your workspace" : "PNG, JPEG or WebP · up to 15 MB · handwriting recognition is imperfect"}
-        </p>
+        <span aria-hidden className={cn("paper grid h-20 w-[60px] shrink-0 place-items-center transition-transform duration-200 ease-[var(--ease-out)]", kind === "note" && "bg-[#fae9a4]", dragging && "-translate-y-1.5")}>
+          {busy ? <Loader2 className="size-6 animate-spin text-accent-ink" /> : <FileUp className="size-6 text-accent-ink" />}
+        </span>
+        <span className="min-w-0">
+          <span className="block text-lg font-medium">{busy ? phase.step : kind === "paper" ? "Drop a PDF here, or choose a file" : "Drop a photo or screenshot, or choose a file"}</span>
+          <span id="upload-limits" className="mt-1 block break-words text-sm text-muted">
+            {busy ? phase.filename : kind === "paper" ? "PDF, up to 50 MB. Stored privately in your workspace." : "PNG, JPEG or WebP, up to 15 MB. Handwriting can be misread."}
+          </span>
+        </span>
       </label>
-      <div aria-live="polite" className="mt-3 min-h-5 text-sm">
+      {phase.kind === "working" && (
+        <ol className="track" aria-hidden>{TRACK.map((t, i) => <li key={t} data-state={i < phase.at ? "done" : i === phase.at ? "now" : "next"}>{t}</li>)}</ol>
+      )}
+      <div aria-live="polite" className="mt-3 text-[15px]">
+        {busy && <span className="sr-only">{phase.step}</span>}
         {phase.kind === "done" && (
           <p className="flex items-center gap-1.5 text-success">
-            <CheckCircle2 className="size-4 shrink-0" /> {phase.message}
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden /> {phase.message}
           </p>
         )}
         {phase.kind === "warning" && (
           <p className="flex items-start gap-1.5 text-warning">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {phase.message}
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> {phase.message}
           </p>
         )}
         {phase.kind === "error" && (
           <p className="flex items-start gap-1.5 text-danger">
-            <XCircle className="mt-0.5 size-4 shrink-0" />
+            <XCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>
               <span className="font-medium">{STAGE_LABEL[phase.stage]}.</span> {phase.message}
             </span>

@@ -40,7 +40,9 @@ describe("routeGeneration", () => {
       base,
       noSleep,
     );
-    expect(primary).toHaveBeenCalledTimes(3);
+    // Milestone 5B: two consecutive generic transients open the model's circuit (FAILURE_THRESHOLD),
+    // so the third configured attempt is not spent on a failing model.
+    expect(primary).toHaveBeenCalledTimes(2);
     expect(r.metadata.fallbackUsed).toBe(true);
     expect(r.metadata.model).toBe("f");
     expect(r.metadata.requestedModel).toBe("p");

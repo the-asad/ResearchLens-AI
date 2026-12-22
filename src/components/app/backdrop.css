@@ -1,0 +1,20 @@
+/* What drifts behind the work, on the signed-in pages and the public ones alike (backdrop.tsx). */
+.backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; } .backdrop > * { position: absolute; }
+.bd-disc { border-radius: 50%; background: radial-gradient(circle at 36% 28%, #fff 0, rgb(255 255 255 / 0.7) 38%, rgb(236 226 210 / 0.55) 74%, rgb(224 210 189 / 0.5) 100%); box-shadow: 0 50px 70px -40px rgb(84 62 40 / 0.22); }
+.bd-1 { width: 460px; height: 460px; right: -170px; top: -130px; } .bd-2 { width: 300px; height: 300px; left: 21%; bottom: -170px; } .bd-3 { width: 130px; height: 130px; right: 3%; top: 58%; opacity: 0.8; }
+.bd-ring { width: 720px; height: 720px; right: -300px; top: -260px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(122 88 56 / 0.09), 0 0 0 80px rgb(255 255 255 / 0.26), 0 0 0 81px rgb(122 88 56 / 0.07); }
+.bd-page { display: grid; align-content: start; gap: 11px; width: 150px; height: 200px; padding: 26px 20px; opacity: 0.6; background: rgb(255 255 255 / 0.4); box-shadow: 0 0 0 1px rgb(122 88 56 / 0.06), 0 30px 40px -30px rgb(84 62 40 / 0.18); } .bd-page i { height: 4px; background: rgb(122 88 56 / 0.07); } .bd-page i:last-child { width: 60%; }
+.bd-p1 { right: -70px; bottom: 6%; rotate: 9deg; } .bd-p2 { left: 46%; bottom: -120px; rotate: -8deg; }
+.bd-thread { width: 420px; right: 4%; top: 30%; stroke: rgb(156 74 38 / 0.16); stroke-width: 1.5; } .bd-thread circle { fill: rgb(156 74 38 / 0.26); stroke: none; }
+@media (max-width: 1099px) { .bd-1 { right: -300px; } .bd-ring, .bd-thread, .bd-p2, .bd-3 { display: none; } }
+@media (min-width: 1100px) and (prefers-reduced-motion: no-preference) {
+  .backdrop > * { animation: bd-drift 46s ease-in-out infinite alternate; } .backdrop .bd-2 { animation-duration: 62s; --dx: 60px; --dy: -34px; } .backdrop .bd-3 { animation-duration: 38s; --dx: -30px; --dy: -60px; } .backdrop .bd-p1 { animation-duration: 54s; --dx: -34px; --dy: -26px; } .backdrop .bd-p2 { animation-duration: 58s; --dx: 26px; --dy: 40px; } .backdrop .bd-thread { animation-duration: 70s; --dx: -40px; --dy: 24px; } .backdrop .bd-ring { animation-duration: 80s; --dx: 30px; --dy: 30px; }
+  .backdrop[data-still="true"] > * { animation-play-state: paused; }
+}
+@keyframes bd-drift { to { transform: translate(var(--dx, -44px), var(--dy, 30px)); } }
+@media (prefers-reduced-motion: reduce) { .backdrop > * { animation: none; } }
+.bd-toggle { display: none; }
+@media (min-width: 1100px) and (prefers-reduced-motion: no-preference) {
+  .bd-toggle { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; color: var(--subtle); cursor: pointer; transition: background-color 160ms, color 160ms; }
+}
+@media (hover: hover) and (pointer: fine) { .bd-toggle:hover { background: rgb(33 26 22 / 0.06); color: var(--foreground); } }

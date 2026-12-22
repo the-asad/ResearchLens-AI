@@ -29,6 +29,10 @@ export const EMBEDDING = {
   /** Items per minute per process (Gemini free tier: 100 embed requests/min/model, each batch item counts). */
   PER_MINUTE: num("EMBEDDING_PER_MINUTE", 90),
   MAX_INPUT_CHARS: 24_000, // ~6k tokens, well under the model's 8,192-token input limit
+  /** Per-request timeout for interactive query embeddings (healthy: ~0.3–1.5 s observed). */
+  QUERY_TIMEOUT_MS: num("EMBEDDING_QUERY_TIMEOUT_MS", 10_000),
+  /** Per-batch timeout for ingestion (background, latency-insensitive). */
+  DOCUMENT_TIMEOUT_MS: num("EMBEDDING_DOCUMENT_TIMEOUT_MS", 60_000),
   /**
    * Cache compatibility version. Bump whenever the text given to the embedder changes for the same
    * evidence (e.g. the "Paper: … / Section: …" header template), so cached vectors are not reused.

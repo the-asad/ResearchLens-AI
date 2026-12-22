@@ -1,0 +1,54 @@
+/* Product tour. One stage, one list. Pictures reuse the homepage objects (home.css, story.css). */
+.home.tour {
+  .player { padding: 112px 0 72px; } .player h1 { font-size: clamp(2.1rem, 1.5rem + 1.9vw, 3.1rem); }
+  .player-grid { display: grid; gap: 40px; margin-top: 28px; }
+  .player-stage { min-width: 0; scroll-margin-top: 84px; } .player-text h2 { margin-top: 4px; font-size: clamp(1.65rem, 1.35rem + 1vw, 2.15rem); line-height: 1.12; }
+  .player-lede { max-width: 58ch; margin-top: 10px; color: var(--body); } .player-lede + .quiet { margin-top: 8px; }
+  .picture { display: grid; align-items: center; margin-top: 22px; padding: 26px 18px; border-radius: 14px; background: var(--parchment); min-height: 380px; } .picture > * { width: 100%; min-width: 0; }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; } .controls .btn { gap: 8px; cursor: pointer; } .controls svg { width: 18px; height: 18px; } .controls .replay { order: 3; grid-column: 1 / -1; } .controls [aria-disabled="true"] { cursor: not-allowed; color: var(--pencil); box-shadow: inset 0 0 0 1px var(--rule); }
+  .keys { display: none; margin-top: 12px; }
+
+  .player-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 20px; align-content: start; } .player-nav p { font-size: 14px; color: var(--pencil); }
+  .player-nav button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; text-align: left; font-size: 16px; color: var(--body); cursor: pointer; }
+  .player-nav button::before { content: ""; flex: none; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--field); } .player-nav button[data-done="true"]::before { background: var(--walnut); border-color: var(--walnut); }
+  .player-nav button[aria-current="step"] { color: var(--ink); font-weight: 500; } .player-nav button[aria-current="step"]::before { background: var(--thread); border-color: var(--thread); transform: scale(1.3); }
+
+  /* ---- Pictures ---- */
+  .picture .cards { grid-template-columns: 1fr 1fr; } .picture > .cards > :nth-child(n + 7) { display: none; } .picture .file { max-width: 420px; margin-inline: auto; } .picture .kinds { max-width: 720px; margin-inline: auto; } .picture .ruled p { margin-top: 8px; color: var(--body); font-size: 16px; }
+  .address { display: grid; gap: 22px; max-width: 640px; margin-inline: auto; } .address .ev { padding: 20px 22px 16px; } .address .ev-q { font-size: 21px; } .address dl > div { display: grid; grid-template-columns: 108px 1fr; padding: 9px 0; border-top: 1px solid #cbb9a1; font-size: 16px; } .address dt { color: var(--body); }
+  .drawer { max-width: 620px; margin-inline: auto; } .drawer li { display: grid; grid-template-columns: 64px 1fr; gap: 14px; margin-top: -1px; padding: 11px 16px; background: var(--sheet); border-top: 1px solid var(--rule); box-shadow: 0 -6px 12px -10px rgb(52 34 22 / 0.4); } .drawer span { font-size: 14px; line-height: 1.6; color: var(--pencil); } .drawer b { font: 400 17px/1.35 var(--stix); }
+  .asking { max-width: 620px; margin-inline: auto; } .scope { width: fit-content; padding: 9px 16px 14px; margin-bottom: -6px; border-radius: 10px 10px 0 0; background: var(--kraft); font-size: 15px; } .field { position: relative; padding: 24px 24px 56px; border-radius: 10px; background: var(--sheet); box-shadow: inset 0 0 0 1px var(--field); }
+  .sift .ev:not([data-hit]) { opacity: 0.42; transform: scale(0.94); } .sift [data-hit] { outline: 2px solid var(--thread); outline-offset: 3px; }
+  .picture > .sift { grid-auto-flow: dense; } .picture > .sift > [data-hit] { display: flex; order: -1; }
+  @media (max-width: 639px) { .nest .cards { grid-template-columns: 1fr !important; } .nest .ev .lines { display: none; } .nest .ev { min-height: 0; gap: 8px; } .picture > .sift > :nth-child(n + 4):not([data-hit]) { display: none; } }
+  .cited, .judged { max-width: 660px; margin-inline: auto; } .judged .others { margin-top: 4px; } .empty-slot { display: grid; place-items: center; min-height: 104px; padding: 16px; border: 1.5px dashed var(--field); border-radius: 6px; color: var(--body); font-size: 16px; text-align: center; text-wrap: balance; }
+  .matrix-sheet { padding: 8px 18px; max-width: 720px; margin-inline: auto; font-family: var(--font-geist-sans), sans-serif; } .tour-matrix { width: 100%; border-collapse: collapse; font-size: 15px; } .tour-matrix :is(th, td) { padding: 13px 10px 13px 0; text-align: left; font-weight: 400; vertical-align: top; } .tour-matrix th { font-size: 14px; color: var(--pencil); } .tour-matrix td { border-top: 1px solid var(--rule); } .tour-matrix .verdict { font-size: 15px; }
+  .nest, .nest > div, .nest > div > div:not(.cards) { padding: 14px; border: 1px solid #a8917a; border-radius: 10px; background: rgb(255 253 248 / 0.3); } .nest p { margin-bottom: 10px; font-size: 15px; } .nest .cards p { margin-bottom: 0; } .nest { max-width: 680px; margin-inline: auto; } .nest .ev-q { font-size: 17px; }
+
+  @media (min-width: 640px) {
+    .player-nav { grid-template-columns: repeat(4, 1fr); } .picture { padding: 36px; min-height: 430px; } .picture .cards:not(.few) { grid-template-columns: repeat(3, 1fr); } .picture > .cards > :nth-child(n) { display: flex; }
+    .controls { display: flex; } .controls .replay { order: 0; margin-inline: auto; } .tour-matrix { font-size: 16px; } .matrix-sheet { padding: 12px 28px; }
+  }
+  @media (max-width: 639px) { .tour-matrix thead { display: none; } .tour-matrix tr { display: grid; grid-template-columns: auto auto 1fr; gap: 6px 16px; padding: 14px 0; } .tour-matrix tr + tr { border-top: 1px solid var(--rule); } .tour-matrix td { padding: 0; border: 0; } .tour-matrix td:first-child { grid-column: 1 / -1; font-weight: 500; } }
+  @media (min-width: 960px) {
+    .player { padding: 108px 0 80px; } .player-grid { grid-template-columns: 190px minmax(0, 1fr); gap: 56px; margin-top: 32px; } .player-nav { order: -1; grid-template-columns: 1fr; gap: 14px; } .player-nav button { min-height: 32px; } .player-text { min-height: 142px; }
+    .picture { height: 460px; padding: 30px 44px; } .keys { display: block; } .picture .kinds { grid-template-columns: repeat(5, 1fr); max-width: none; align-items: end; } .picture .kinds .frag { max-width: 100%; }
+    .cited .down { height: 20px; margin: 8px 0 0 14px; } .cited .page-five { padding: 16px 26px; } .picture > .sift { gap: 14px; } .picture > .sift .ev { min-height: 0; padding: 10px 14px 8px; gap: 8px; } .picture > .sift .ev .lines { display: none; }
+  }
+  @media (hover: hover) and (pointer: fine) { .player-nav button:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 5px; } }
+
+  /* Each picture assembles once, in the order it should be read. */
+  @media (prefers-reduced-motion: no-preference) {
+    .picture :is(.file .sheet, .file .hand, .kinds > div, .address > *, .drawer li, .scope, .field, .cards.few > *, .reasoned .story-a, .cited > *, .judged > *, .tour-matrix tbody tr) { animation: tour-in 380ms var(--out) backwards; }
+    .picture .file .sheet { --from: translateY(-46px) rotate(-3deg); } .picture .file .hand { --from: translateY(-46px) rotate(4deg); }
+    .picture :is(.kinds, .address, .drawer, .cards.few, .cited, .judged, tbody) > :nth-child(2) { animation-delay: 110ms; } .picture :is(.kinds, .drawer, .cited, .judged) > :nth-child(3) { animation-delay: 220ms; } .picture :is(.kinds, .drawer) > :nth-child(4) { animation-delay: 300ms; } .picture :is(.kinds, .drawer) > :nth-child(n + 5) { animation-delay: 370ms; }
+    .picture .file .hand, .picture .field { animation-delay: 160ms; } .picture .reasoned .story-a { animation-delay: 380ms; } .picture[data-step="verdict"] .ruled { animation-delay: 300ms; } .picture[data-step="verdict"] .others { animation-delay: 620ms; } .picture[data-step="abstention"] .verdict { animation-delay: 420ms; }
+    .sift .ev:not([data-hit]) { animation: tour-recede 520ms var(--across) 260ms backwards; }
+    .picture mark { animation: tour-ink 460ms var(--out) 420ms backwards; }
+    .nest, .nest > div, .nest > div > div:not(.cards) { animation: tour-open 480ms var(--out) backwards; } .nest > div { animation-delay: 120ms; } .nest > div > div:not(.cards) { animation-delay: 240ms; }
+  }
+}
+@keyframes tour-in { from { opacity: 0; transform: var(--from, translateY(14px)); } }
+@keyframes tour-recede { from { opacity: 1; transform: none; } }
+@keyframes tour-ink { from { background-size: 0 82%; } }
+@keyframes tour-open { from { opacity: 0; clip-path: inset(0 100% 100% 0); } to { clip-path: inset(0); } }

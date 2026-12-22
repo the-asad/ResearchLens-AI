@@ -4,15 +4,33 @@ import { serverEnv } from "@/lib/env.server";
 import { AiProviderError } from "./errors";
 import { callGemini } from "./gemini";
 import { callGroq } from "./groq";
-import { buildPrompt } from "./prompts";
-import { routeGeneration, type ProviderTarget } from "./router";
+import { buildPrompt, SYSTEM_POLICY } from "./prompts";
+import { flightKey as routerFlightKey, routeGeneration, type ProviderTarget } from "./router";
 import { providerHealth } from "./health";
+import { routeStructured } from "./structured";
 import type { GenerationRequest, GenerationResult, StructuredRequest, GenerationMetadata } from "./types";
 
 export type { EvidencePassage, GenerationMetadata, GenerationResult } from "./types";
 export { AiUnavailableError } from "./errors";
 
 export type Capability = "text" | "structured" | "vision";
+
+const ms = (name: string, fallback: number) => {
+  const v = Number(process.env[name]);
+  return Number.isFinite(v) && v > 0 ? v : fallback;
+};
+
+/**
+ * Latency budget (Milestone 5B, ADR 0013). Each AI stage (grader, answer) is bounded by
+ * `stageDeadlineMs` across all providers and retries; each attempt by its model's timeout.
+ * Successful Gemini structured calls were observed at up to ~22 s under load (Dec 2026), so Gemini
+ * attempts get 30 s; the 45 s stage deadline still leaves budget for Groq (observed ~0.4–2 s).
+ */
+export const AI_LIMITS = {
+  stageDeadlineMs: ms("AI_STAGE_DEADLINE_MS", 45_000),
+  geminiTimeoutMs: ms("AI_GEMINI_TIMEOUT_MS", 30_000),
+  groqTimeoutMs: ms("AI_GROQ_TIMEOUT_MS", 15_000),
+} as const;
 
 /** Static description of a configured model. Health is tracked separately (./health). */
 export type ProviderDescriptor = {
@@ -38,13 +56,13 @@ export function providerCatalog(): (ProviderDescriptor & { target: ProviderTarge
     out.push({
       provider: "gemini", model: env.GEMINI_MODEL, role: "primary", capabilities: ["text", "structured", "vision"], freeTier: true,
       limits: "free tier ~20 requests/day/model (observed)",
-      target: { provider: "gemini", model: env.GEMINI_MODEL, retries: 2, call: (c) => callGemini(key, c) },
+      target: { provider: "gemini", model: env.GEMINI_MODEL, retries: 1, timeoutMs: AI_LIMITS.geminiTimeoutMs, call: (c) => callGemini(key, c) },
     });
     if (env.GEMINI_FALLBACK_MODEL && env.GEMINI_FALLBACK_MODEL !== env.GEMINI_MODEL) {
       out.push({
         provider: "gemini", model: env.GEMINI_FALLBACK_MODEL, role: "fallback", capabilities: ["text", "structured", "vision"], freeTier: true,
         limits: "free tier ~20 requests/day/model (observed)",
-        target: { provider: "gemini", model: env.GEMINI_FALLBACK_MODEL, retries: 1, call: (c) => callGemini(key, c) },
+        target: { provider: "gemini", model: env.GEMINI_FALLBACK_MODEL, retries: 1, timeoutMs: AI_LIMITS.geminiTimeoutMs, call: (c) => callGemini(key, c) },
       });
     }
   }
@@ -53,7 +71,7 @@ export function providerCatalog(): (ProviderDescriptor & { target: ProviderTarge
     out.push({
       provider: "groq", model: env.GROQ_MODEL, role: "fallback", capabilities: ["text", "structured"], contextTokens: 131072, freeTier: true,
       limits: "free tier 8k tokens/min, 1k requests/day (observed headers)",
-      target: { provider: "groq", model: env.GROQ_MODEL, retries: 1, call: (c) => callGroq(key, c) },
+      target: { provider: "groq", model: env.GROQ_MODEL, retries: 1, timeoutMs: AI_LIMITS.groqTimeoutMs, call: (c) => callGroq(key, c) },
     });
   }
   return out;
@@ -88,7 +106,7 @@ export async function generateResearchResponse(req: GenerationRequest): Promise<
   const { output, metadata } = await routeGeneration(
     targets(),
     { system, input, temperature: req.temperature ?? 0.2, maxOutputTokens: req.maxOutputTokens ?? 2048 },
-    { log },
+    { log, deadlineMs: AI_LIMITS.stageDeadlineMs, singleFlightKey: flightKey({ kind: "text", system, input, temperature: req.temperature ?? 0.2, maxOutputTokens: req.maxOutputTokens ?? 2048 }) },
   );
   return { text: output.text, metadata };
 }
@@ -119,9 +137,34 @@ export async function generateStructuredResponse<T>(
       maxOutputTokens: req.maxOutputTokens ?? 2048,
       json: { schema: req.jsonSchema, name: req.schemaName },
     },
-    { log },
+    { log, deadlineMs: AI_LIMITS.stageDeadlineMs, singleFlightKey: flightKey({ kind: "json", schemaName: req.schemaName, schema: req.jsonSchema, system, input, temperature: req.temperature ?? 0, maxOutputTokens: req.maxOutputTokens ?? 2048 }) },
   );
   return { data: req.parser.parse(safeJson(output.text)), metadata };
+}
+
+/**
+ * Structured generation with a caller-built prompt and an optional PREFERRED provider order
+ * (Milestone 5E). Used by claim verification, whose stance classifier was measured on Groq
+ * (ADR 0015): `prefer: "groq"` tries Groq first and keeps the Gemini models as fallbacks. Research
+ * Chat does not use this function, so its routing is unchanged. Same deadlines, circuit breaker,
+ * single-flight and validation-inside-the-call as `generateStructuredResponse`.
+ */
+export async function generateStructuredRaw<T>(req: {
+  task: string;
+  input: string;
+  jsonSchema: Record<string, unknown>;
+  schemaName: string;
+  parser: z.ZodType<T>;
+  prefer?: "groq" | "gemini";
+  temperature?: number;
+  maxOutputTokens?: number;
+}): Promise<{ data: T; metadata: GenerationMetadata }> {
+  const system = `${SYSTEM_POLICY}\n\nTASK:\n${req.task.trim()}`;
+  const temperature = req.temperature ?? 0, maxOutputTokens = req.maxOutputTokens ?? 2048;
+  return routeStructured(targets(), { ...req, system, temperature, maxOutputTokens }, {
+    log, deadlineMs: AI_LIMITS.stageDeadlineMs,
+    singleFlightKey: flightKey({ kind: `json-raw:${req.prefer ?? "default"}`, schemaName: req.schemaName, schema: req.jsonSchema, system, input: req.input, temperature, maxOutputTokens }),
+  });
 }
 
 function safeJson(text: string): unknown {
@@ -130,4 +173,9 @@ function safeJson(text: string): unknown {
   } catch {
     return undefined;
   }
+}
+
+/** Single-flight key for this deployment's model chain (see router.flightKey). */
+function flightKey(parts: Parameters<typeof routerFlightKey>[1]) {
+  return routerFlightKey(providerCatalog().map((d) => d.model), parts);
 }

@@ -415,3 +415,29 @@ for the same owner), document scoring 0 API calls (SQL), reranker/grader 1 gener
 generative call — **2 generative calls, not the 1-call target**: the LLM grader is kept as the
 sufficiency judge because retrieval signals could not replace it (top-1 similarity AUROC 0.96 but every
 unanswerable question was topical — abstaining on all of them would also abstain on 4/45 answerable).
+
+
+---
+
+# Milestone 5 — claim intelligence (in progress, branch `milestone-5/claim-intelligence`)
+
+- **5A/5B:** Claimcheck-v1 benchmark (frozen split, provisional labels) and provider reliability (ADR 0013).
+- **5C:** reusable evidence stages (`src/lib/rag/stages.ts`) and the claim engine foundation (ADR 0014).
+- **5E (in progress, ADR 0016):** `/verify` — Verify Claim on the shared stages: rule-based decomposition,
+  dense-first retrieval per atom, Groq-first structured LLM stance (the M5D-measured configuration),
+  one-paper-one-position matrix, deterministic verdicts (provisional thresholds), UNAVAILABLE on any
+  provider loss, deterministic cited explanation; claim reranker interface off; numeric rules audit-only.
+- **5D (evaluation):** stance classification measured on train/dev gold evidence (ADR 0015). Relevance-type
+  models (lexical, bge-reranker-v2-m3) never detect contradictions; numeric/negation rules are precise but
+  decide only 28 % of dev pairs; a batched structured LLM classifier reaches dev contradiction recall 0.90
+  with zero false support on contradicting gold pairs (two-class F1 0.84 with quote verification). No
+  production stance model is selected: QUALIFIES / NEUTRAL are too rare in Claimcheck to measure, external
+  stance data awaits approval, and labels await a second annotation.
+  Local NLI (DeBERTa-v3-large MNLI/FEVER/ANLI/Ling/WANLI, MIT, q8 ONNX) was measured too: dev contradiction
+  recall 0–0.10; on whole passages it calls 40 % of contradicting passages SUPPORTS — long, topical premises
+  push it to "entailment". It is not a usable stance decider or consistency checker here. Retrieval (local
+  stand-in) misses gold evidence for 57 % of dev atoms at K = 5, mostly right paper / wrong section. On ALL
+  train/dev claim atoms, dense top 30 → bge-reranker-v2-m3 raises dev R@5 0.43 → 0.74 (top 50: 0.83), MRR
+  0.32 → 0.49 / 0.58, with 1 new top-5 miss; no conditional-rerank rule survived dev. It is 14–28 s/query on
+  CPU — a reranking stage is justified for claim verification, this deployment of it is not. (For Research
+  Chat questions the same model hurt R@5 in M4 — ADR 0006 stands.)

@@ -17,17 +17,17 @@ export function ProjectForm() {
     <form ref={formRef} action={action} className="space-y-4">
       <div>
         <Label htmlFor="name">Project name</Label>
-        <Input id="name" name="name" maxLength={120} placeholder="e.g. Retrieval-augmented generation survey" required aria-invalid={!!state.fieldErrors?.name} />
-        <FieldError messages={state.fieldErrors?.name} />
+        <Input id="name" name="name" maxLength={120} placeholder="e.g. Attention survey" required aria-invalid={!!state.fieldErrors?.name} aria-describedby={state.fieldErrors?.name ? "name-error" : undefined} />
+        <FieldError id="name-error" messages={state.fieldErrors?.name} />
       </div>
       <div>
         <Label htmlFor="description">Description <span className="font-normal text-subtle">(optional)</span></Label>
-        <Textarea id="description" name="description" maxLength={2000} rows={3} />
-        <FieldError messages={state.fieldErrors?.description} />
+        <Textarea id="description" name="description" maxLength={2000} rows={3} aria-describedby={state.fieldErrors?.description ? "description-error" : undefined} />
+        <FieldError id="description-error" messages={state.fieldErrors?.description} />
       </div>
-      {state.message && !state.ok && <p className="text-sm text-danger">{state.message}</p>}
-      <Button type="submit" disabled={pending}>
-        {pending ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+      <div role="status">{state.message && !pending && <p className={state.ok ? "text-[15px] text-success" : "text-[15px] text-danger"}>{state.message}</p>}</div>
+      <Button type="submit" className="w-full" disabled={pending}>
+        {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Plus className="size-4" aria-hidden />}
         Create project
       </Button>
     </form>

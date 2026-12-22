@@ -56,3 +56,14 @@ export class AiUnavailableError extends Error {
     this.name = "AiUnavailableError";
   }
 }
+
+/**
+ * True when an error means "no generation provider is reachable right now" (every attempt failed
+ * transiently, hit quota/auth, or was skipped by the circuit breaker) — as opposed to a provider
+ * answering with output we rejected. Callers can then skip further AI stages instead of spending
+ * another full deadline on providers already known to be down.
+ */
+export function isProviderOutage(err: unknown): boolean {
+  if (!(err instanceof AiUnavailableError)) return false;
+  return err.attempts.every((a) => a.errorKind !== "invalid_request" && a.errorKind !== "safety");
+}

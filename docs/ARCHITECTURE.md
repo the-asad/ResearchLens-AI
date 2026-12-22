@@ -54,13 +54,21 @@ validation, processing); a processing failure leaves the verified upload in plac
 processDocument ─► claim (service role, owner-filtered) ─► download (user client, storage RLS)
   ─► pdf.js + layout ─► chunker ─► gemini-embedding-2 (768) ─► replace_document_chunks (atomic)
 
-askResearchQuestion ─► scope (RLS) ─► embed query ─► match_document_chunks ∥ search_document_chunks_lexical
-  ─► RRF ─► dedupe ─► LLM grader ─► sufficiency gate ─► neighbour expansion ─► grounded answer ─► citation validation
+askResearchQuestion = ask() composed from src/lib/rag/stages.ts (Milestone 5C):
+  authorizeScope (RLS) ─► analyzeScopedQuery ─► retrieveCandidates (embedQuery ─► dense; lexical only as fallback)
+  ─► rankCandidates (document prior / per-paper cap) ─► gradeCandidates [LLM] ─► selectEvidence (sufficiency)
+  ─► expandEvidence (neighbours + provenance) ─► generateGroundedAnswer [LLM] ─► validateGrounding
+
+retrieveRanked = authorizeScope ─► analyzeScopedQuery ─► retrieveCandidates ─► rankCandidates   (no LLM)
+verifyClaim (SKELETON, not exposed) = decompose (validated) ─► retrieveRanked per atom ─► provenance check
+  ─► stance [injected StanceClassifier: rules | lexical | relevance-CE | local NLI | batched LLM — none selected, ADR 0015]
+  ─► quote verification v2 ─► evidence matrix (one position per paper) ─► rule-based verdicts ─► conjunction
 ```
 
-Modules: `src/lib/rag/{pdf/*,chunker,embeddings,ingest,retrieval,sufficiency,citations,pipeline}.ts`
-are framework-free and dependency-injected (unit-tested, reusable by a future queue worker);
-`src/lib/rag/{server,ai,store-supabase}.ts` are the `server-only` wiring. UI: `/chat`.
+Modules: `src/lib/rag/{pdf/*,chunker,embeddings,ingest,retrieval,sufficiency,citations,stages,pipeline}.ts`
+are framework-free and dependency-injected (unit-tested, reusable by workers and other features);
+`src/lib/rag/{server,ai,store-supabase}.ts` are the `server-only` wiring. Claim intelligence lives in
+`src/lib/claims/` (ADR 0014). UI: `/chat`.
 
 ## Rendering model
 
